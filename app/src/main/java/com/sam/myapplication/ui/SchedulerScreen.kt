@@ -559,19 +559,33 @@ fun EmployeeScheduleRow(
         dates.forEachIndexed { index, date ->
             if (!hiddenDayIndices.contains(index)) {
                 val schedule = schedules.find { it.date == date.toString() }
-                val boxColor = schedule?.color?.let { Color(it) } ?: when (schedule?.tag) {
-                    "RD", "RRD" -> Color(0xFF64B5F6)
-                    "SICK" -> Color(0xFFE57373)
-                    "NS" -> Color(0xFFFFB74D)
-                    else -> Color.White
+                val shiftText = (schedule?.scheduleText ?: schedule?.tag ?: "").trim()
+                val textLower = shiftText.lowercase()
+
+                val (boxColor, boxFontColor) = remember(schedule, shiftText) {
+                    if (schedule?.color != null) {
+                        Pair(Color(schedule.color), schedule.fontColor?.let { Color(it) } ?: Color.White)
+                    } else when {
+                        textLower == "rd" || textLower == "rrd" || textLower == "off" -> Pair(Color(0xFF2563EB), Color.White)
+                        textLower == "sick" || textLower.contains("sick") || textLower == "sl" -> Pair(Color(0xFFDC2626), Color.White)
+                        textLower == "ns" || textLower == "vacant" -> Pair(Color(0xFFF59E0B), Color.Black)
+                        textLower.endsWith("dp") || textLower.endsWith("ca") || textLower.contains("cover") -> Pair(Color(0xFF16A34A), Color.White)
+                        textLower.contains("tc") || textLower.contains("training") -> Pair(Color(0xFF9333EA), Color.White)
+
+                        Regex("^(6|7|8|9)[-\\s:]").containsMatchIn(textLower) || textLower.startsWith("8-") || textLower.startsWith("9-") -> Pair(Color(0xFFE0F2FE), Color(0xFF0369A1))
+                        Regex("^(10|11|12)[-\\s:]").containsMatchIn(textLower) || textLower.startsWith("11-") || textLower.startsWith("12-") -> Pair(Color(0xFFFEF3C7), Color(0xFF92400E))
+                        Regex("^(1|2|3|4|5)[-\\s:]").containsMatchIn(textLower) || textLower.startsWith("1-") || textLower.startsWith("2-") -> Pair(Color(0xFFF3E8FF), Color(0xFF6B21A8))
+
+                        else -> Pair(Color.White, Color.Black)
+                    }
                 }
-                val boxFontColor = schedule?.fontColor?.let { Color(it) } ?: if (schedule?.tag != null && schedule.tag != "HIDDEN") Color.White else Color.Black
+
                 Box(modifier = Modifier.weight(1f).fillMaxHeight().background(boxColor).border(0.5.dp, Color.Black).clickable { onClick(date) }.padding(if (isLandscape) 1.dp else 2.dp), contentAlignment = Alignment.Center) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                         if (!schedule?.superscript.isNullOrBlank()) {
                             Text(text = schedule!!.superscript!!, fontSize = if (isLandscape) 6.sp else 7.sp, fontWeight = FontWeight.ExtraBold, color = boxFontColor.copy(alpha = 0.7f), lineHeight = if (isLandscape) 6.sp else 7.sp)
                         }
-                        Text(text = schedule?.scheduleText ?: (if (schedule?.tag != "HIDDEN") schedule?.tag else "") ?: "", fontSize = if (isLandscape) 8.sp else 10.sp, textAlign = TextAlign.Center, fontWeight = FontWeight.Bold, color = boxFontColor)
+                        Text(text = if (shiftText != "HIDDEN") shiftText else "", fontSize = if (isLandscape) 8.sp else 10.sp, textAlign = TextAlign.Center, fontWeight = FontWeight.Bold, color = boxFontColor)
                     }
                 }
             }

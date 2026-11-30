@@ -48,6 +48,10 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.ExitToApp
+import androidx.compose.material.icons.filled.ChevronLeft
+import androidx.compose.material.icons.filled.FormatListNumbered
+import androidx.compose.material.icons.filled.Assignment
+import com.sam.myapplication.data.EmployeeSchedule
 import androidx.compose.material.icons.filled.Error
 import androidx.compose.material.icons.filled.FileDownload
 import androidx.compose.material.icons.filled.FileUpload
@@ -1268,6 +1272,22 @@ fun EmployeeListScreen(
     
     val unreadTotal by viewModel.getUnreadMessageCount(loggedInEmployee?.id ?: "").collectAsState(initial = 0)
     val allRequests by viewModel.allRequests.collectAsState(initial = emptyList())
+    val allSchedules by viewModel.allSchedules.collectAsState(initial = emptyList())
+
+    var showBreaklistDialog by remember { mutableStateOf(false) }
+    var breaklistExportDate by remember { mutableStateOf(LocalDate.now().toString()) }
+    val breaklistLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("text/csv"),
+        onResult = { uri ->
+            uri?.let {
+                context.contentResolver.openOutputStream(it)?.use { outputStream ->
+                    val csv = generateBreaklistCSV(employees, allSchedules, breaklistExportDate)
+                    outputStream.write(csv.toByteArray(Charsets.UTF_8))
+                }
+                scope.launch { snackbarHostState.showSnackbar("Breaklist exported to Excel (.csv)") }
+            }
+        }
+    )
     
     val resigningSoon = remember(sortedEmployees) {
         sortedEmployees.filter {
@@ -1922,6 +1942,14 @@ fun EmployeeListScreen(
                                                 showHeadcountDialog = true
                                             },
                                             leadingIcon = { Icon(Icons.Default.Groups, null) }
+                                        )
+                                        DropdownMenuItem(
+                                            text = { Text("Breaklist Sheet", fontWeight = FontWeight.Bold) },
+                                            onClick = {
+                                                showMenu = false
+                                                showBreaklistDialog = true
+                                            },
+                                            leadingIcon = { Icon(Icons.Default.Assignment, null, tint = MaterialTheme.colorScheme.primary) }
                                         )
                                         HorizontalDivider()
                                         DropdownMenuItem(
@@ -10283,6 +10311,293 @@ fun AppraisalFactorItem(title: String, subtitle: String, currentRating: Int, rea
             }
         }
     }
+}
+
+fun generateBreaklistCSV(employees: List<Employee>, schedules: List<EmployeeSchedule>, selectedDateStr: String): String {
+    val activeEmps = employees.filter { !(it.position ?: "").lowercase().contains("excrew") }
+    
+    val mgmtPositions = listOf("manager", "assistant manager", "coordinator", "supervisor", "administrator")
+    val mgmtList = activeEmps.filter { emp ->
+        val pos = (emp.position ?: "").lowercase()
+        mgmtPositions.any { pos.contains(it) }
+    }.sortedBy { it.firstName }
+
+    val scPositions = listOf("senior crew", "sc", "team leader", "shift supervisor")
+    val scList = activeEmps.filter { emp ->
+        val pos = (emp.position ?: "").lowercase()
+        val isMgmt = mgmtPositions.any { pos.contains(it) }
+        !isMgmt && scPositions.any { pos.contains(it) }
+    }.sortedBy { it.firstName }
+
+    val fusionList = activeEmps.filter { emp ->
+        val pos = (emp.position ?: "").lowercase()
+        val isMgmt = mgmtPositions.any { pos.contains(it) }
+        val isSC = scPositions.any { pos.contains(it) }
+        !isMgmt && !isSC
+    }.sortedBy { it.firstName }
+
+    fun calculateManHours(schedText: String?): String {
+        if (schedText.isNullOrBlank()) return ""
+        val clean = schedText.trim().lowercase()
+        if (clean == "rd" || clean == "rrd" || clean == "sick" || clean == "off" || clean == "ns") return "0"
+        val match = Regex("(\\d+)-(\\d+)").find(clean)
+        if (match != null) {
+            val (startStr, endStr) = match.destructured
+            var start = startStr.toIntOrNull() ?: 0
+            var end = endStr.toIntOrNull() ?: 0
+            if (end <= start) end += 12
+            val hours = end - start
+            return if (hours > 0) hours.toString() else "8"
+        }
+        return "8"
+    }
+
+    val sb = StringBuilder()
+    sb.append("Breaklist - CKSMCLARK,DATE: ").append(selectedDateStr).append("\n")
+    sb.append("ID #,NAME,SCHEDULE,TOTAL MNHR,OVERTIME,15 MIN OUT,15 MIN IN,1HR,Signature\n")
+
+    fun appendEmpRow(emp: Employee) {
+        val empNo = emp.employeeNo ?: emp.id
+        val fullName = "${emp.firstName ?: ""} ${emp.middleName ?: ""} ${emp.lastName ?: ""}".replace("\\s+".toRegex(), " ").trim().uppercase()
+        val s = schedules.find { it.employeeId == empNo && it.date == selectedDateStr }
+        val schedText = s?.scheduleText ?: s?.tag ?: ""
+        val mnhr = calculateManHours(schedText)
+        sb.append("\"").append(empNo).append("\",\"").append(fullName).append("\",\"").append(schedText).append("\",\"").append(mnhr).append("\",,,,\n")
+    }
+
+    mgmtList.forEach { appendEmpRow(it) }
+    sb.append("SC,,,,,,,,\n")
+    scList.forEach { appendEmpRow(it) }
+    sb.append("FUSION,,,,,,,,\n")
+    fusionList.forEach { appendEmpRow(it) }
+    sb.append("TOTAL MNHRS,,,,,,,,\n")
+    sb.append("\"\"\"We are not just a TEAM, we are FAMILY.\"\"\",,,,,,,,\n")
+
+    return sb.toString()
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun BreaklistSheetDialog(
+    allEmployees: List<Employee>,
+    allSchedules: List<EmployeeSchedule>,
+    onExportCsv: (String) -> Unit,
+    onDismiss: () -> Unit
+) {
+    var selectedDate by remember { mutableStateOf(LocalDate.now()) }
+    val selectedDateStr = selectedDate.toString()
+    val formattedDate = selectedDate.format(DateTimeFormatter.ofPattern("MM / dd / yyyy"))
+
+    val activeEmps = remember(allEmployees) {
+        allEmployees.filter { !(it.position ?: "").lowercase().contains("excrew") }
+    }
+
+    val mgmtPositions = listOf("manager", "assistant manager", "coordinator", "supervisor", "administrator")
+    val scPositions = listOf("senior crew", "sc", "team leader", "shift supervisor")
+
+    val mgmtList = remember(activeEmps) {
+        activeEmps.filter { emp ->
+            val pos = (emp.position ?: "").lowercase()
+            mgmtPositions.any { pos.contains(it) }
+        }.sortedBy { it.firstName }
+    }
+
+    val scList = remember(activeEmps) {
+        activeEmps.filter { emp ->
+            val pos = (emp.position ?: "").lowercase()
+            val isMgmt = mgmtPositions.any { pos.contains(it) }
+            !isMgmt && scPositions.any { pos.contains(it) }
+        }.sortedBy { it.firstName }
+    }
+
+    val fusionList = remember(activeEmps) {
+        activeEmps.filter { emp ->
+            val pos = (emp.position ?: "").lowercase()
+            val isMgmt = mgmtPositions.any { pos.contains(it) }
+            val isSC = scPositions.any { pos.contains(it) }
+            !isMgmt && !isSC
+        }.sortedBy { it.firstName }
+    }
+
+    fun calculateManHours(schedText: String?): String {
+        if (schedText.isNullOrBlank()) return ""
+        val clean = schedText.trim().lowercase()
+        if (clean == "rd" || clean == "rrd" || clean == "sick" || clean == "off" || clean == "ns") return "0"
+        val match = Regex("(\\d+)-(\\d+)").find(clean)
+        if (match != null) {
+            val (startStr, endStr) = match.destructured
+            var start = startStr.toIntOrNull() ?: 0
+            var end = endStr.toIntOrNull() ?: 0
+            if (end <= start) end += 12
+            val hours = end - start
+            return if (hours > 0) hours.toString() else "8"
+        }
+        return "8"
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column {
+                    Text("Breaklist - CKSMCLARK", fontWeight = FontWeight.Black, color = Color(0xFFD32F2F))
+                    Text("DATE: $formattedDate", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = { selectedDate = selectedDate.minusDays(1) }) {
+                        Icon(Icons.Default.ChevronLeft, null)
+                    }
+                    IconButton(onClick = { selectedDate = selectedDate.plusDays(1) }) {
+                        Icon(Icons.Default.ChevronRight, null)
+                    }
+                }
+            }
+        },
+        text = {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 400.dp)
+                        .background(Color.White, RoundedCornerShape(8.dp))
+                        .border(1.dp, Color.Black, RoundedCornerShape(8.dp))
+                ) {
+                    item {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(Color(0xFFF7D674))
+                                .border(0.5.dp, Color.Black)
+                                .padding(vertical = 6.dp, horizontal = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text("ID #", modifier = Modifier.weight(1.2f), fontSize = 9.sp, fontWeight = FontWeight.Black, color = Color.Black, textAlign = TextAlign.Center)
+                            Text("NAME", modifier = Modifier.weight(2.5f), fontSize = 9.sp, fontWeight = FontWeight.Black, color = Color.Black)
+                            Text("SCHEDULE", modifier = Modifier.weight(1.2f), fontSize = 8.sp, fontWeight = FontWeight.Black, color = Color.Black, textAlign = TextAlign.Center)
+                            Text("MNHR", modifier = Modifier.weight(0.8f), fontSize = 8.sp, fontWeight = FontWeight.Black, color = Color.Black, textAlign = TextAlign.Center)
+                            Text("OT", modifier = Modifier.weight(0.8f), fontSize = 8.sp, fontWeight = FontWeight.Black, color = Color.Black, textAlign = TextAlign.Center)
+                            Text("15 OUT", modifier = Modifier.weight(0.9f), fontSize = 8.sp, fontWeight = FontWeight.Black, color = Color.Black, textAlign = TextAlign.Center)
+                            Text("15 IN", modifier = Modifier.weight(0.9f), fontSize = 8.sp, fontWeight = FontWeight.Black, color = Color.Black, textAlign = TextAlign.Center)
+                            Text("1HR", modifier = Modifier.weight(0.8f), fontSize = 8.sp, fontWeight = FontWeight.Black, color = Color.Black, textAlign = TextAlign.Center)
+                        }
+                    }
+
+                    items(mgmtList) { emp ->
+                        val empNo = emp.employeeNo ?: emp.id
+                        val fullName = "${emp.firstName ?: ""} ${emp.lastName ?: ""}".trim().uppercase()
+                        val s = allSchedules.find { it.employeeId == empNo && it.date == selectedDateStr }
+                        val schedText = s?.scheduleText ?: s?.tag ?: ""
+                        val mnhr = calculateManHours(schedText)
+
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .border(0.5.dp, Color.Black)
+                                .padding(vertical = 4.dp, horizontal = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(empNo, modifier = Modifier.weight(1.2f), fontSize = 9.sp, fontWeight = FontWeight.Bold, color = Color.Black, textAlign = TextAlign.Center)
+                            Text(fullName, modifier = Modifier.weight(2.5f), fontSize = 9.sp, fontWeight = FontWeight.Bold, color = Color.Black, maxLines = 1)
+                            Text(schedText, modifier = Modifier.weight(1.2f), fontSize = 9.sp, fontWeight = FontWeight.Bold, color = Color(0xFF1565C0), textAlign = TextAlign.Center)
+                            Text(mnhr, modifier = Modifier.weight(0.8f), fontSize = 9.sp, fontWeight = FontWeight.Bold, color = Color.Black, textAlign = TextAlign.Center)
+                            Text("", modifier = Modifier.weight(0.8f))
+                            Text("", modifier = Modifier.weight(0.9f))
+                            Text("", modifier = Modifier.weight(0.9f))
+                            Text("", modifier = Modifier.weight(0.8f))
+                        }
+                    }
+
+                    item {
+                        Surface(color = Color(0xFFF7D674), modifier = Modifier.fillMaxWidth().border(0.5.dp, Color.Black)) {
+                            Text("SC", modifier = Modifier.padding(4.dp), fontWeight = FontWeight.Black, fontSize = 10.sp, color = Color.Black, textAlign = TextAlign.Center)
+                        }
+                    }
+                    items(scList) { emp ->
+                        val empNo = emp.employeeNo ?: emp.id
+                        val fullName = "${emp.firstName ?: ""} ${emp.lastName ?: ""}".trim().uppercase()
+                        val s = allSchedules.find { it.employeeId == empNo && it.date == selectedDateStr }
+                        val schedText = s?.scheduleText ?: s?.tag ?: ""
+                        val mnhr = calculateManHours(schedText)
+
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .border(0.5.dp, Color.Black)
+                                .padding(vertical = 4.dp, horizontal = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(empNo, modifier = Modifier.weight(1.2f), fontSize = 9.sp, fontWeight = FontWeight.Bold, color = Color.Black, textAlign = TextAlign.Center)
+                            Text(fullName, modifier = Modifier.weight(2.5f), fontSize = 9.sp, fontWeight = FontWeight.Bold, color = Color.Black, maxLines = 1)
+                            Text(schedText, modifier = Modifier.weight(1.2f), fontSize = 9.sp, fontWeight = FontWeight.Bold, color = Color(0xFF1565C0), textAlign = TextAlign.Center)
+                            Text(mnhr, modifier = Modifier.weight(0.8f), fontSize = 9.sp, fontWeight = FontWeight.Bold, color = Color.Black, textAlign = TextAlign.Center)
+                            Text("", modifier = Modifier.weight(0.8f))
+                            Text("", modifier = Modifier.weight(0.9f))
+                            Text("", modifier = Modifier.weight(0.9f))
+                            Text("", modifier = Modifier.weight(0.8f))
+                        }
+                    }
+
+                    item {
+                        Surface(color = Color(0xFFF7D674), modifier = Modifier.fillMaxWidth().border(0.5.dp, Color.Black)) {
+                            Text("FUSION", modifier = Modifier.padding(4.dp), fontWeight = FontWeight.Black, fontSize = 10.sp, color = Color.Black, textAlign = TextAlign.Center)
+                        }
+                    }
+                    items(fusionList) { emp ->
+                        val empNo = emp.employeeNo ?: emp.id
+                        val fullName = "${emp.firstName ?: ""} ${emp.lastName ?: ""}".trim().uppercase()
+                        val s = allSchedules.find { it.employeeId == empNo && it.date == selectedDateStr }
+                        val schedText = s?.scheduleText ?: s?.tag ?: ""
+                        val mnhr = calculateManHours(schedText)
+
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .border(0.5.dp, Color.Black)
+                                .padding(vertical = 4.dp, horizontal = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(empNo, modifier = Modifier.weight(1.2f), fontSize = 9.sp, fontWeight = FontWeight.Bold, color = Color.Black, textAlign = TextAlign.Center)
+                            Text(fullName, modifier = Modifier.weight(2.5f), fontSize = 9.sp, fontWeight = FontWeight.Bold, color = Color.Black, maxLines = 1)
+                            Text(schedText, modifier = Modifier.weight(1.2f), fontSize = 9.sp, fontWeight = FontWeight.Bold, color = Color(0xFF1565C0), textAlign = TextAlign.Center)
+                            Text(mnhr, modifier = Modifier.weight(0.8f), fontSize = 9.sp, fontWeight = FontWeight.Bold, color = Color.Black, textAlign = TextAlign.Center)
+                            Text("", modifier = Modifier.weight(0.8f))
+                            Text("", modifier = Modifier.weight(0.9f))
+                            Text("", modifier = Modifier.weight(0.9f))
+                            Text("", modifier = Modifier.weight(0.8f))
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    text = "\"We are not just a TEAM, we are FAMILY.\"",
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Color(0xFF1565C0),
+                    modifier = Modifier.align(Alignment.CenterHorizontally)
+                )
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = { onExportCsv(selectedDateStr) },
+                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
+            ) {
+                Icon(Icons.Default.FileDownload, contentDescription = null, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(6.dp))
+                Text("Export Excel (.csv)")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Close")
+            }
+        }
+    )
 }
 
 
