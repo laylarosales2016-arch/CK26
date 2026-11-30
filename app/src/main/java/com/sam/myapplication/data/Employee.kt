@@ -37,6 +37,9 @@ data class Employee(
     @SerialName("late_offence_level") val lateOffenceLevel: Int? = 0,
     @SerialName("absent_offence_level") val absentOffenceLevel: Int? = 0,
     @SerialName("hampering_offence_level") val hamperingOffenceLevel: Int? = 0,
+    @SerialName("late_photo_uris") val latePhotoUris: List<String>? = emptyList(),
+    @SerialName("absent_photo_uris") val absentPhotoUris: List<String>? = emptyList(),
+    @SerialName("hampering_photo_uris") val hamperingPhotoUris: List<String>? = emptyList(),
     @SerialName("pending_suspension_days") val pendingSuspensionDays: Int? = 0,
     @SerialName("custom_offences") val customOffences: List<CustomOffence>? = emptyList(),
     @SerialName("uniform_cap") val uniformCap: Int? = 0,
@@ -83,5 +86,6 @@ data class Employee(
 @Serializable
 data class CustomOffence(
     val name: String,
-    val level: Int = 0
+    val level: Int = 0,
+    @SerialName("photo_uris") val photoUris: List<String> = emptyList()
 )

@@ -51,6 +51,8 @@ import androidx.compose.material.icons.filled.ExitToApp
 import androidx.compose.material.icons.filled.ChevronLeft
 import androidx.compose.material.icons.filled.FormatListNumbered
 import androidx.compose.material.icons.filled.Assignment
+import androidx.compose.material.icons.filled.CloudUpload
+import androidx.compose.material.icons.filled.Visibility
 import com.sam.myapplication.data.EmployeeSchedule
 import androidx.compose.material.icons.filled.Error
 import androidx.compose.material.icons.filled.FileDownload
@@ -1424,6 +1426,18 @@ fun EmployeeListScreen(
         )
     }
 
+    if (showBreaklistDialog) {
+        BreaklistSheetDialog(
+            allEmployees = employees,
+            allSchedules = allSchedules,
+            onExportCsv = { dateStr ->
+                breaklistExportDate = dateStr
+                breaklistLauncher.launch("Breaklist_CKSMCLARK_${dateStr}.csv")
+            },
+            onDismiss = { showBreaklistDialog = false }
+        )
+    }
+
     
     if (showAnnouncementDialog) {
         AnnouncementDialog(
@@ -2581,12 +2595,128 @@ fun DADialog(
     onDismiss: () -> Unit,
     onConfirm: (Employee) -> Unit
 ) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+
     var lateLevel by remember { mutableIntStateOf(employee.lateOffenceLevel ?: 0) }
     var absentLevel by remember { mutableIntStateOf(employee.absentOffenceLevel ?: 0) }
     var hamperingLevel by remember { mutableIntStateOf(employee.hamperingOffenceLevel ?: 0) }
     var customOffences by remember { mutableStateOf(employee.customOffences ?: emptyList()) }
+
+    var latePhotos by remember { mutableStateOf(employee.latePhotoUris ?: emptyList()) }
+    var absentPhotos by remember { mutableStateOf(employee.absentPhotoUris ?: emptyList()) }
+    var hamperingPhotos by remember { mutableStateOf(employee.hamperingPhotoUris ?: emptyList()) }
+
     var showAddDialog by remember { mutableStateOf(false) }
     var newOffenceName by remember { mutableStateOf("") }
+
+    var activeOffenseTarget by remember { mutableStateOf<String?>(null) }
+    var isUploadingPhoto by remember { mutableStateOf(false) }
+    var uploadStatusText by remember { mutableStateOf("") }
+
+    var viewingPhotoTitle by remember { mutableStateOf("") }
+    var viewingPhotoUris by remember { mutableStateOf<List<String>>(emptyList()) }
+    var showPhotoGalleryModal by remember { mutableStateOf(false) }
+
+    val photoPickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.GetMultipleContents()
+    ) { uris ->
+        if (uris.isNotEmpty() && activeOffenseTarget != null) {
+            isUploadingPhoto = true
+            uploadStatusText = "Uploading ${uris.size} photo(s)..."
+
+            scope.launch(Dispatchers.IO) {
+                val empFirstName = (employee.firstName ?: "Emp").replace(Regex("[^a-zA-Z0-9_-]"), "_")
+                val empLastName = (employee.lastName ?: "").replace(Regex("[^a-zA-Z0-9_-]"), "_")
+                val targetName = activeOffenseTarget!!
+                val cleanOffense = targetName.replace(Regex("[^a-zA-Z0-9_-]"), "_")
+
+                val uploadedUrls = mutableListOf<String>()
+
+                uris.forEachIndexed { idx, uri ->
+                    val shortFileName = "${empFirstName}_${empLastName}_${cleanOffense}_${idx}_${System.currentTimeMillis()}.jpg"
+
+                    val localCompressed = com.example.cod.util.PhotoStorageUtil.saveImageToAppStorage(context, uri)
+                    val driveUrl = com.sam.myapplication.util.GoogleDriveSyncManager.uploadPhotoToGoogleDriveIfNotUploaded(
+                        context,
+                        localCompressed ?: uri.toString(),
+                        shortFileName
+                    )
+                    uploadedUrls.add(driveUrl)
+                }
+
+                withContext(Dispatchers.Main) {
+                    when (targetName) {
+                        "Lates" -> latePhotos = latePhotos + uploadedUrls
+                        "Absent" -> absentPhotos = absentPhotos + uploadedUrls
+                        "Hampering" -> hamperingPhotos = hamperingPhotos + uploadedUrls
+                        else -> {
+                            if (targetName.startsWith("custom_")) {
+                                val customIdx = targetName.removePrefix("custom_").toIntOrNull() ?: 0
+                                if (customIdx in customOffences.indices) {
+                                    val existingCustom = customOffences[customIdx]
+                                    customOffences = customOffences.toMutableList().apply {
+                                        this[customIdx] = existingCustom.copy(photoUris = existingCustom.photoUris + uploadedUrls)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    isUploadingPhoto = false
+                    uploadStatusText = ""
+                    Toast.makeText(context, "✅ Uploaded ${uploadedUrls.size} photo(s) to Google Drive & Supabase!", Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
+    }
+
+    if (showPhotoGalleryModal) {
+        AlertDialog(
+            onDismissRequest = { showPhotoGalleryModal = false },
+            title = {
+                Text(viewingPhotoTitle, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            },
+            text = {
+                if (viewingPhotoUris.isEmpty()) {
+                    Text("No photos uploaded yet.", modifier = Modifier.padding(16.dp))
+                } else {
+                    LazyVerticalGrid(
+                        columns = GridCells.Fixed(2),
+                        modifier = Modifier.fillMaxWidth().heightIn(max = 350.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        items(viewingPhotoUris) { photoUrl ->
+                            Card(
+                                modifier = Modifier
+                                    .aspectRatio(1f)
+                                    .clickable {
+                                        val intent = android.content.Intent(android.content.Intent.ACTION_VIEW, Uri.parse(photoUrl))
+                                        context.startActivity(intent)
+                                    },
+                                shape = RoundedCornerShape(12.dp),
+                                border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                            ) {
+                                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                    coil.compose.AsyncImage(
+                                        model = photoUrl,
+                                        contentDescription = "Incident / RTW Photo",
+                                        modifier = Modifier.fillMaxSize(),
+                                        contentScale = ContentScale.Crop
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showPhotoGalleryModal = false }) {
+                    Text("Close")
+                }
+            }
+        )
+    }
 
     if (showAddDialog) {
         AlertDialog(
@@ -2617,24 +2747,160 @@ fun DADialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Disciplinary Action (DA)") },
+        title = {
+            Column {
+                Text("Disciplinary Action (DA)", fontWeight = FontWeight.Bold)
+                if (isUploadingPhoto) {
+                    Text(uploadStatusText, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+                }
+            }
+        },
         text = {
             Column(
-                modifier = Modifier.heightIn(max = 450.dp).verticalScroll(rememberScrollState()),
+                modifier = Modifier.heightIn(max = 480.dp).verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                OffenceSection("Lates Offence", lateLevel) { lateLevel = it }
-                OffenceSection("Absent Offence", absentLevel) { absentLevel = it }
-                OffenceSection("Hampering Offence", hamperingLevel) { hamperingLevel = it }
-                
+                // Lates
+                Column {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("Lates Offence", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            AssistChip(
+                                onClick = {
+                                    activeOffenseTarget = "Lates"
+                                    photoPickerLauncher.launch("image/*")
+                                },
+                                label = { Text("Upload", fontSize = 10.sp, fontWeight = FontWeight.Bold) },
+                                leadingIcon = { Icon(Icons.Default.CloudUpload, contentDescription = null, modifier = Modifier.size(12.dp)) },
+                                colors = AssistChipDefaults.assistChipColors(containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f))
+                            )
+                            if (latePhotos.isNotEmpty()) {
+                                AssistChip(
+                                    onClick = {
+                                        viewingPhotoTitle = "Lates Offence IR/RTW Photos"
+                                        viewingPhotoUris = latePhotos
+                                        showPhotoGalleryModal = true
+                                    },
+                                    label = { Text("View (${latePhotos.size})", fontSize = 10.sp, fontWeight = FontWeight.Bold) },
+                                    leadingIcon = { Icon(Icons.Default.Visibility, contentDescription = null, modifier = Modifier.size(12.dp)) },
+                                    colors = AssistChipDefaults.assistChipColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
+                                )
+                            }
+                        }
+                    }
+                    OffenceSection("", lateLevel) { lateLevel = it }
+                }
+
+                // Absent
+                Column {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("Absent Offence", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            AssistChip(
+                                onClick = {
+                                    activeOffenseTarget = "Absent"
+                                    photoPickerLauncher.launch("image/*")
+                                },
+                                label = { Text("Upload", fontSize = 10.sp, fontWeight = FontWeight.Bold) },
+                                leadingIcon = { Icon(Icons.Default.CloudUpload, contentDescription = null, modifier = Modifier.size(12.dp)) },
+                                colors = AssistChipDefaults.assistChipColors(containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f))
+                            )
+                            if (absentPhotos.isNotEmpty()) {
+                                AssistChip(
+                                    onClick = {
+                                        viewingPhotoTitle = "Absent Offence IR/RTW Photos"
+                                        viewingPhotoUris = absentPhotos
+                                        showPhotoGalleryModal = true
+                                    },
+                                    label = { Text("View (${absentPhotos.size})", fontSize = 10.sp, fontWeight = FontWeight.Bold) },
+                                    leadingIcon = { Icon(Icons.Default.Visibility, contentDescription = null, modifier = Modifier.size(12.dp)) },
+                                    colors = AssistChipDefaults.assistChipColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
+                                )
+                            }
+                        }
+                    }
+                    OffenceSection("", absentLevel) { absentLevel = it }
+                }
+
+                // Hampering
+                Column {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("Hampering Offence", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            AssistChip(
+                                onClick = {
+                                    activeOffenseTarget = "Hampering"
+                                    photoPickerLauncher.launch("image/*")
+                                },
+                                label = { Text("Upload", fontSize = 10.sp, fontWeight = FontWeight.Bold) },
+                                leadingIcon = { Icon(Icons.Default.CloudUpload, contentDescription = null, modifier = Modifier.size(12.dp)) },
+                                colors = AssistChipDefaults.assistChipColors(containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f))
+                            )
+                            if (hamperingPhotos.isNotEmpty()) {
+                                AssistChip(
+                                    onClick = {
+                                        viewingPhotoTitle = "Hampering Offence IR/RTW Photos"
+                                        viewingPhotoUris = hamperingPhotos
+                                        showPhotoGalleryModal = true
+                                    },
+                                    label = { Text("View (${hamperingPhotos.size})", fontSize = 10.sp, fontWeight = FontWeight.Bold) },
+                                    leadingIcon = { Icon(Icons.Default.Visibility, contentDescription = null, modifier = Modifier.size(12.dp)) },
+                                    colors = AssistChipDefaults.assistChipColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
+                                )
+                            }
+                        }
+                    }
+                    OffenceSection("", hamperingLevel) { hamperingLevel = it }
+                }
+
+                // Custom Offences
                 customOffences.forEachIndexed { index, offence ->
                     Column {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(offence.name, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-                            IconButton(onClick = {
-                                customOffences = customOffences.toMutableList().apply { removeAt(index) }
-                            }) {
-                                Icon(Icons.Default.Delete, contentDescription = "Delete", tint = MaterialTheme.colorScheme.error)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(offence.name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                            Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                                AssistChip(
+                                    onClick = {
+                                        activeOffenseTarget = "custom_$index"
+                                        photoPickerLauncher.launch("image/*")
+                                    },
+                                    label = { Text("Upload", fontSize = 10.sp, fontWeight = FontWeight.Bold) },
+                                    leadingIcon = { Icon(Icons.Default.CloudUpload, contentDescription = null, modifier = Modifier.size(12.dp)) },
+                                    colors = AssistChipDefaults.assistChipColors(containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f))
+                                )
+                                if (offence.photoUris.isNotEmpty()) {
+                                    AssistChip(
+                                        onClick = {
+                                            viewingPhotoTitle = "${offence.name} IR/RTW Photos"
+                                            viewingPhotoUris = offence.photoUris
+                                            showPhotoGalleryModal = true
+                                        },
+                                        label = { Text("View (${offence.photoUris.size})", fontSize = 10.sp, fontWeight = FontWeight.Bold) },
+                                        leadingIcon = { Icon(Icons.Default.Visibility, contentDescription = null, modifier = Modifier.size(12.dp)) },
+                                        colors = AssistChipDefaults.assistChipColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
+                                    )
+                                }
+                                IconButton(onClick = {
+                                    customOffences = customOffences.toMutableList().apply { removeAt(index) }
+                                }) {
+                                    Icon(Icons.Default.Delete, contentDescription = "Delete", tint = MaterialTheme.colorScheme.error)
+                                }
                             }
                         }
                         OffenceSection("", offence.level) { newLevel ->
@@ -2657,16 +2923,22 @@ fun DADialog(
             }
         },
         confirmButton = {
-            Button(onClick = {
-                onConfirm(
-                    employee.copy(
-                        lateOffenceLevel = lateLevel,
-                        absentOffenceLevel = absentLevel,
-                        hamperingOffenceLevel = hamperingLevel,
-                        customOffences = customOffences
+            Button(
+                onClick = {
+                    onConfirm(
+                        employee.copy(
+                            lateOffenceLevel = lateLevel,
+                            absentOffenceLevel = absentLevel,
+                            hamperingOffenceLevel = hamperingLevel,
+                            latePhotoUris = latePhotos,
+                            absentPhotoUris = absentPhotos,
+                            hamperingPhotoUris = hamperingPhotos,
+                            customOffences = customOffences
+                        )
                     )
-                )
-            }) {
+                },
+                enabled = !isUploadingPhoto
+            ) {
                 Text("Save")
             }
         },
