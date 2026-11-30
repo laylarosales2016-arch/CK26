@@ -10586,15 +10586,25 @@ fun AppraisalFactorItem(title: String, subtitle: String, currentRating: Int, rea
 }
 
 fun generateBreaklistCSV(employees: List<Employee>, schedules: List<EmployeeSchedule>, selectedDateStr: String): String {
-    val activeEmps = employees.filter { !(it.position ?: "").lowercase().contains("excrew") }
-    
+    val systemAccounts = listOf("fusion", "chowking", "admin", "nocturnal", "medal", "chowking sm clark", "admin fusion")
+    val activeEmps = employees.filter { emp ->
+        val pos = (emp.position ?: "").lowercase()
+        val fullName = "${emp.firstName ?: ""} ${emp.lastName ?: ""}".lowercase().trim()
+        val empId = (emp.employeeNo ?: emp.id).lowercase()
+        !pos.contains("excrew") &&
+        !systemAccounts.contains(fullName) &&
+        !systemAccounts.contains(empId) &&
+        !systemAccounts.contains(pos)
+    }
+
     val mgmtPositions = listOf("manager", "assistant manager", "coordinator", "supervisor", "administrator")
+    val scPositions = listOf("senior crew", "sc", "shift supervisor")
+
     val mgmtList = activeEmps.filter { emp ->
         val pos = (emp.position ?: "").lowercase()
         mgmtPositions.any { pos.contains(it) }
     }.sortedBy { it.firstName }
 
-    val scPositions = listOf("senior crew", "sc", "team leader", "shift supervisor")
     val scList = activeEmps.filter { emp ->
         val pos = (emp.position ?: "").lowercase()
         val isMgmt = mgmtPositions.any { pos.contains(it) }
@@ -10660,12 +10670,21 @@ fun BreaklistSheetDialog(
     val selectedDateStr = selectedDate.toString()
     val formattedDate = selectedDate.format(DateTimeFormatter.ofPattern("MM / dd / yyyy"))
 
+    val systemAccounts = listOf("fusion", "chowking", "admin", "nocturnal", "medal", "chowking sm clark", "admin fusion")
     val activeEmps = remember(allEmployees) {
-        allEmployees.filter { !(it.position ?: "").lowercase().contains("excrew") }
+        allEmployees.filter { emp ->
+            val pos = (emp.position ?: "").lowercase()
+            val fullName = "${emp.firstName ?: ""} ${emp.lastName ?: ""}".lowercase().trim()
+            val empId = (emp.employeeNo ?: emp.id).lowercase()
+            !pos.contains("excrew") &&
+            !systemAccounts.contains(fullName) &&
+            !systemAccounts.contains(empId) &&
+            !systemAccounts.contains(pos)
+        }
     }
 
     val mgmtPositions = listOf("manager", "assistant manager", "coordinator", "supervisor", "administrator")
-    val scPositions = listOf("senior crew", "sc", "team leader", "shift supervisor")
+    val scPositions = listOf("senior crew", "sc", "shift supervisor")
 
     val mgmtList = remember(activeEmps) {
         activeEmps.filter { emp ->
