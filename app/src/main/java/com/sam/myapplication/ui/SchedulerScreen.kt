@@ -249,7 +249,9 @@ fun SchedulerScreen(
                     val diningPositions = listOf("Dine In", "CIC", "DJ", "Dispatch", "Cashier", "SC")
                     val kitchenPositions = listOf("SO", "Regular", "Assembler", "Fryman", "Noodles", "Backup")
                     val combinedOther = diningPositions + kitchenPositions
-                    val excluded = listOf("excrew")
+
+                    val currentMonday = LocalDate.now().with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+                    val isPastWeek = weekDates[0].isBefore(currentMonday)
 
                     LazyColumn(modifier = Modifier.fillMaxSize().background(Color.White)) {
                         item {
@@ -266,9 +268,18 @@ fun SchedulerScreen(
                                 
                                 val isPosMatch = effectivePos?.equals(pos, ignoreCase = true) == true || 
                                                emp.department?.equals(pos, ignoreCase = true) == true
+
+                                val isExcrew = (emp.position ?: "").contains("excrew", ignoreCase = true) ||
+                                               (effectivePos ?: "").contains("excrew", ignoreCase = true)
+
+                                val isExcrewAllowed = if (isExcrew) {
+                                    isPastWeek && allSchedules.any { s -> (s.employeeId == emp.id || s.employeeId == emp.employeeNo) && weekDates.any { d -> d.toString() == s.date } && !s.scheduleText.isNullOrBlank() }
+                                } else {
+                                    true
+                                }
                                 
                                 isPosMatch && 
-                                effectivePos?.lowercase() !in excluded &&
+                                isExcrewAllowed &&
                                 !emp.isHiddenFromScheduler &&
                                 !allSchedules.any { s -> s.employeeId == emp.id && s.date == mondayDate && s.tag == "HIDDEN" }
                             }.sortedWith(compareBy({ val mDate = weekDates[0].toString(); allSchedules.find { s -> s.employeeId == it.id && s.date == mDate }?.schedulerOrder ?: it.schedulerOrder }, { it.firstName }))
@@ -303,9 +314,18 @@ fun SchedulerScreen(
                                 
                                 val isPosMatch = effectivePos?.equals(pos, ignoreCase = true) == true || 
                                                emp.department?.equals(pos, ignoreCase = true) == true
+
+                                val isExcrew = (emp.position ?: "").contains("excrew", ignoreCase = true) ||
+                                               (effectivePos ?: "").contains("excrew", ignoreCase = true)
+
+                                val isExcrewAllowed = if (isExcrew) {
+                                    isPastWeek && allSchedules.any { s -> (s.employeeId == emp.id || s.employeeId == emp.employeeNo) && weekDates.any { d -> d.toString() == s.date } && !s.scheduleText.isNullOrBlank() }
+                                } else {
+                                    true
+                                }
                                 
                                 isPosMatch && 
-                                effectivePos?.lowercase() !in excluded &&
+                                isExcrewAllowed &&
                                 !emp.isHiddenFromScheduler &&
                                 !allSchedules.any { s -> s.employeeId == emp.id && s.date == mondayDate && s.tag == "HIDDEN" }
                             }.sortedWith(compareBy({ val mDate = weekDates[0].toString(); allSchedules.find { s -> s.employeeId == it.id && s.date == mDate }?.schedulerOrder ?: it.schedulerOrder }, { it.firstName }))
@@ -675,9 +695,12 @@ fun AddEmployeeDialog(
     val excluded = listOf("excrew", "manager", "assistant manager", "coordinator")
 
     val filteredEmployees = remember(allEmployees, searchQuery) {
-        allEmployees.filter {
-            val fullName = "${it.firstName} ${it.lastName}".lowercase()
-            val pos = it.position?.lowercase() ?: ""
+        allEmployees.filter { emp ->
+            val fullName = "${emp.firstName ?: ""} ${emp.lastName ?: ""}".lowercase()
+            val pos = (emp.position ?: "").lowercase()
+            val isExcrew = pos.contains("excrew") || emp.position?.contains("excrew", ignoreCase = true) == true
+            
+            !isExcrew &&
             !excluded.any { ex -> pos.contains(ex) } &&
             (searchQuery.isEmpty() || fullName.contains(searchQuery.lowercase()))
         }.sortedBy { it.firstName }
