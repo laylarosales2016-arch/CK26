@@ -3455,12 +3455,20 @@
         else { titleEl.innerText = "Historical Attrition Log"; renderAttrition(listContainer, filteredAttr); }
     }
 
+    let COFFEE_PASS = 'chowking123';
+
     async function updateMasterKey(key, inputId) {
         const val = document.getElementById(inputId).value.trim(), btn = event.target; if (!val) return;
         btn.innerText = "Updating...";
         try {
             const { error } = await sb.from('settings').upsert({ key: key, value: val }, { onConflict: 'key' });
             if (error) throw error;
+
+            if (key === 'coffee_portal_pass') {
+                COFFEE_PASS = val;
+                await sb.from('coffee_break_config').upsert({ id: 'default', access_password: val }, { onConflict: 'id' });
+            }
+
             btn.innerText = "Success"; btn.className = "bg-emerald-500/20 text-emerald-400 px-4 py-2 rounded-lg font-black text-[9px] uppercase tracking-widest";
             if (key === 'admin_portal_pass') AUTH_PASS = val; if (key === 'medal_portal_pass') MEDAL_PASS = val; if (key === 'superadmin_portal_pass') SUPER_PASS = val;
         } catch (e) { btn.innerText = "Error"; }
@@ -3476,6 +3484,7 @@
                         <div><label class="info-label">Main Admin Key (Fusion)</label><div class="flex gap-2"><input type="password" id="sys-fusion-pass" value="${AUTH_PASS || ''}" class="bg-space-950/80 border border-white/10 text-white rounded-lg px-4 py-2 font-mono text-sm outline-none focus:ring-1 focus:ring-cyan-500 flex-1"><button onclick="updateMasterKey('admin_portal_pass', 'sys-fusion-pass')" class="bg-cyan-500/10 border border-cyan-500/20 text-cyan-400 px-4 py-2 rounded-lg font-black text-[9px] uppercase tracking-widest hover:bg-cyan-500/20 transition-all">Update Key</button></div></div>
                         <div><label class="info-label">Medal Registry Key</label><div class="flex gap-2"><input type="password" id="sys-medal-pass" value="${MEDAL_PASS || ''}" class="bg-space-950/80 border border-white/10 text-white rounded-lg px-4 py-2 font-mono text-sm outline-none focus:ring-1 focus:ring-cyan-500 flex-1"><button onclick="updateMasterKey('medal_portal_pass', 'sys-medal-pass')" class="bg-cyan-500/10 border border-cyan-500/20 text-cyan-400 px-4 py-2 rounded-lg font-black text-[9px] uppercase tracking-widest hover:bg-cyan-500/20 transition-all">Update Key</button></div></div>
                         <div><label class="info-label">Superadmin Key (Nocturnal)</label><div class="flex gap-2"><input type="password" id="sys-super-pass" value="${SUPER_PASS || ''}" class="bg-space-950/80 border border-white/10 text-white rounded-lg px-4 py-2 font-mono text-sm outline-none focus:ring-1 focus:ring-cyan-500 flex-1"><button onclick="updateMasterKey('superadmin_portal_pass', 'sys-super-pass')" class="bg-cyan-500/10 border border-cyan-500/20 text-cyan-400 px-4 py-2 rounded-lg font-black text-[9px] uppercase tracking-widest hover:bg-cyan-500/20 transition-all">Update Key</button></div><p class="text-[8px] text-rose-400 font-bold uppercase mt-2 opacity-60">* Care: Changing this updates your own current access key.</p></div>
+                        <div><label class="info-label">Coffee Break Portal Access Key</label><div class="flex gap-2"><input type="password" id="sys-coffee-pass" value="${COFFEE_PASS || 'chowking123'}" class="bg-space-950/80 border border-white/10 text-white rounded-lg px-4 py-2 font-mono text-sm outline-none focus:ring-1 focus:ring-cyan-500 flex-1"><button onclick="updateMasterKey('coffee_portal_pass', 'sys-coffee-pass')" class="bg-amber-500/20 border border-amber-500/30 text-amber-300 px-4 py-2 rounded-lg font-black text-[9px] uppercase tracking-widest hover:bg-amber-500/30 transition-all">Update Key</button></div><p class="text-[8px] text-amber-400/80 font-bold uppercase mt-2">* Controls access to coffee_break.html portal.</p></div>
                     </div>
                 </div>
                 <div class="glass-card p-8 rounded-[2rem] border-cyan-500/10 flex items-center justify-center text-center"><div><i class="fa-solid fa-shield-halved text-cyan-500/20 text-6xl mb-4"></i><p class="text-space-400 text-xs font-medium max-w-[240px]">Master settings are only available to the authorized Superadmin node.</p></div></div>
@@ -5555,6 +5564,8 @@
         const file = event.target.files[0];
         if (!file) return;
 
+        await loadAliasMemoryMap();
+
         const progressBox = document.getElementById('scan-sched-progress');
         const statusText = document.getElementById('scan-sched-status');
         const previewContainer = document.getElementById('scan-sched-preview-container');
@@ -5643,9 +5654,40 @@
         }
     }
 
-    function updateScannedRowEmp(rowIdx, empNo) {
+    let aliasMemoryMap = {};
+
+    async function loadAliasMemoryMap() {
+        if (!sb) return;
+        try {
+            const { data: aliases, error } = await sb.from('employee_aliases').select('*');
+            if (aliases && Array.isArray(aliases)) {
+                aliases.forEach(a => {
+                    if (a.alias_text && a.employee_id) {
+                        aliasMemoryMap[a.alias_text.toLowerCase().trim()] = a.employee_id;
+                    }
+                });
+            }
+        } catch(e) {}
+    }
+
+    async function updateScannedRowEmp(rowIdx, empNo) {
         if (extractedScannedRows[rowIdx]) {
             extractedScannedRows[rowIdx].matchedEmpNo = empNo;
+
+            const scannedNameClean = (extractedScannedRows[rowIdx].scannedName || '').toLowerCase().trim();
+            if (scannedNameClean && empNo) {
+                aliasMemoryMap[scannedNameClean] = empNo;
+                const emp = employees.find(e => e.employee_no === empNo);
+                const empName = emp ? `${emp.first_name} ${emp.last_name || ''}`.trim() : 'Crew';
+
+                try {
+                    await sb.from('employee_aliases').upsert({
+                        alias_text: scannedNameClean,
+                        employee_id: empNo,
+                        employee_name: empName
+                    }, { onConflict: 'alias_text' });
+                } catch(e) {}
+            }
         }
     }
 
@@ -5672,7 +5714,7 @@
         let allShiftX = [];
         rowsMap.forEach(r => {
             r.words.forEach(w => {
-                if (/(\d{1,2}\s*(?:AM|PM)?\s*[-\u2013\u2014]\s*\d{1,2}\s*(?:AM|PM)?)|(\bRD\b|\bRRD\b|\bSICK\b|\bNS\b)/i.test(w.text)) {
+                if (/(\d{1,2}\s*(?:AM|PM)?\s*[-\u2013\u2014]\s*\d{1,2}\s*(?:AM|PM)?)|(\bRD\b|\bRRD\b|\bSICK\b|\bVL\b|\bSL\b|\bNS\b|\bOFF\b)/i.test(w.text)) {
                     allShiftX.push(w.x);
                 }
             });
@@ -5687,18 +5729,33 @@
         rowsMap.forEach(r => {
             r.words.sort((a,b) => a.x - b.x);
 
-            const shiftWords = r.words.filter(w => /(\d{1,2}\s*(?:AM|PM)?\s*[-\u2013\u2014]\s*\d{1,2}\s*(?:AM|PM)?)|(\bRD\b|\bRRD\b|\bSICK\b|\bNS\b)/i.test(w.text));
+            const shiftWords = r.words.filter(w => /(\d{1,2}\s*(?:AM|PM)?\s*[-\u2013\u2014]\s*\d{1,2}\s*(?:AM|PM)?)|(\bRD\b|\bRRD\b|\bSICK\b|\bVL\b|\bSL\b|\bNS\b|\bOFF\b)/i.test(w.text));
 
             if (shiftWords.length > 0) {
                 const nameWords = r.words.filter(w => w.x < shiftWords[0].x);
-                const scannedName = nameWords.map(w => w.text).join(' ').trim() || r.words[0].text;
+                const rawScannedName = nameWords.map(w => w.text).join(' ').trim() || r.words[0].text;
 
-                const matchedEmp = activeEmps.find(e => {
-                    const fn = (e.first_name || '').toLowerCase();
-                    const ln = (e.last_name || '').toLowerCase();
-                    const lineLow = scannedName.toLowerCase();
-                    return (fn.length >= 3 && lineLow.includes(fn)) || (ln.length >= 3 && lineLow.includes(ln));
-                });
+                const cleanScannedName = rawScannedName
+                    .replace(/\b(SO|ASSEMBLER|DISPATCH|FRYMAN|NOODLES|BACKUP|REGULARS|CREW|SC)\b/gi, '')
+                    .replace(/[^a-zA-Z\s]/g, '')
+                    .replace(/\s+/g, ' ')
+                    .trim() || rawScannedName;
+
+                const lineLow = cleanScannedName.toLowerCase().trim();
+
+                let matchedEmp = null;
+                const rememberedEmpNo = aliasMemoryMap[lineLow];
+                if (rememberedEmpNo) {
+                    matchedEmp = activeEmps.find(e => e.employee_no === rememberedEmpNo);
+                }
+
+                if (!matchedEmp) {
+                    matchedEmp = activeEmps.find(e => {
+                        const fn = (e.first_name || '').toLowerCase();
+                        const ln = (e.last_name || '').toLowerCase();
+                        return (fn.length >= 3 && lineLow.includes(fn)) || (ln.length >= 3 && lineLow.includes(ln));
+                    });
+                }
 
                 const shiftsByDay = {};
                 shiftWords.forEach(w => {
@@ -5711,14 +5768,14 @@
                         .replace(/\s*PM/gi, '')
                         .replace(/\s*[-\u2013\u2014]\s*/, '-');
 
-                    const m = cleanShift.match(/(\d{1,2}-\d{1,2})|(\bRD\b|\bRRD\b|\bSICK\b|\bNS\b)/i);
-                    if (m) cleanShift = m[0];
+                    const m = cleanShift.match(/(\d{1,2}-\d{1,2})|(\bRD\b|\bRRD\b|\bSICK\b|\bVL\b|\bSL\b|\bNS\b|\bOFF\b)/i);
+                    if (m) cleanShift = m[0].toUpperCase();
 
                     shiftsByDay[dayIdx] = cleanShift;
                 });
 
                 resultRows.push({
-                    scannedName: scannedName,
+                    scannedName: cleanScannedName,
                     matchedEmpNo: matchedEmp ? matchedEmp.employee_no : null,
                     shiftsByDay: shiftsByDay
                 });

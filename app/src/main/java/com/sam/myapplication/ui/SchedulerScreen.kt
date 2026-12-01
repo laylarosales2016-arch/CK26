@@ -103,7 +103,7 @@ fun SchedulerScreen(
                                 .addOnSuccessListener { vt -> cont.resume(vt) }
                                 .addOnFailureListener { e -> cont.resumeWithException(e) }
                         }
-                        val extractedRows = parseScannedScheduleImageVisionTextRows(visionText, allEmployees)
+                        val extractedRows = parseScannedScheduleImageVisionTextRows(visionText, allEmployees, context)
                         accumulatedRows.addAll(extractedRows)
                     }
 
@@ -933,9 +933,12 @@ data class ScannedEmployeeRow(
 
 fun parseScannedScheduleImageVisionTextRows(
     visionText: com.google.mlkit.vision.text.Text,
-    allEmployees: List<Employee>
+    allEmployees: List<Employee>,
+    context: android.content.Context
 ): List<ScannedEmployeeRow> {
+    val prefs = context.getSharedPreferences("scan_alias_map", android.content.Context.MODE_PRIVATE)
     val rawElements = mutableListOf<OcrTextElement>()
+
     visionText.textBlocks.forEach { block ->
         block.lines.forEach { line ->
             line.elements.forEach { element ->
@@ -973,7 +976,7 @@ fun parseScannedScheduleImageVisionTextRows(
     val resultRows = mutableListOf<ScannedEmployeeRow>()
 
     val allShiftElements = rawElements.filter { elem ->
-        Regex("(\\d{1,2}\\s*(?:AM|PM)?\\s*[-\\u2013\\u2014]\\s*\\d{1,2}\\s*(?:AM|PM)?)|(\\bRD\\b|\\bRRD\\b|\\bSICK\\b|\\bNS\\b)", RegexOption.IGNORE_CASE)
+        Regex("(\\d{1,2}\\s*(?:AM|PM)?\\s*[-\\u2013\\u2014]\\s*\\d{1,2}\\s*(?:AM|PM)?)|(\\bRD\\b|\\bRRD\\b|\\bSICK\\b|\\bVL\\b|\\bSL\\b|\\bNS\\b|\\bOFF\\b)", RegexOption.IGNORE_CASE)
             .containsMatchIn(elem.text)
     }
 
@@ -988,25 +991,42 @@ fun parseScannedScheduleImageVisionTextRows(
         rowElements.sortBy { it.x }
 
         val rowShiftElements = rowElements.filter { elem ->
-            Regex("(\\d{1,2}\\s*(?:AM|PM)?\\s*[-\\u2013\\u2014]\\s*\\d{1,2}\\s*(?:AM|PM)?)|(\\bRD\\b|\\bRRD\\b|\\bSICK\\b|\\bNS\\b)", RegexOption.IGNORE_CASE)
+            Regex("(\\d{1,2}\\s*(?:AM|PM)?\\s*[-\\u2013\\u2014]\\s*\\d{1,2}\\s*(?:AM|PM)?)|(\\bRD\\b|\\bRRD\\b|\\bSICK\\b|\\bVL\\b|\\bSL\\b|\\bNS\\b|\\bOFF\\b)", RegexOption.IGNORE_CASE)
                 .containsMatchIn(elem.text)
         }
 
         if (rowShiftElements.isNotEmpty()) {
             val nameElements = rowElements.filter { it.x < rowShiftElements.first().x }
-            val scannedName = nameElements.joinToString(" ") { it.text }.ifBlank {
+            val rawScannedName = nameElements.joinToString(" ") { it.text }.ifBlank {
                 rowElements.firstOrNull()?.text ?: "Unknown"
             }
 
-            val matchedEmp = activeEmps.find { emp ->
-                val firstName = (emp.firstName ?: "").lowercase().trim()
-                val lastName = (emp.lastName ?: "").lowercase().trim()
-                val fullName = "$firstName $lastName".trim()
-                val lineLow = scannedName.lowercase()
+            // Clean up non-name headers (SO, ASSEMBLER, FRYMAN, NOODLES, BACKUP, REGULARS, etc.)
+            val cleanScannedName = rawScannedName
+                .replace(Regex("(?i)\\b(SO|ASSEMBLER|DISPATCH|FRYMAN|NOODLES|BACKUP|REGULARS|CREW|SC)\\b"), "")
+                .replace(Regex("[^a-zA-Z\\s]"), "")
+                .replace("\\s+".toRegex(), " ")
+                .trim()
+                .ifBlank { rawScannedName }
 
-                (firstName.length >= 3 && lineLow.contains(firstName)) ||
-                (lastName.length >= 3 && lineLow.contains(lastName)) ||
-                (fullName.length >= 3 && lineLow.contains(fullName))
+            val aliasKey = cleanScannedName.lowercase().trim()
+            val rememberedEmpId = prefs.getString(aliasKey, null)
+
+            var matchedEmp: Employee? = null
+            if (!rememberedEmpId.isNullOrBlank()) {
+                matchedEmp = activeEmps.find { (it.employeeNo ?: it.id) == rememberedEmpId }
+            }
+
+            if (matchedEmp == null) {
+                matchedEmp = activeEmps.find { emp ->
+                    val firstName = (emp.firstName ?: "").lowercase().trim()
+                    val lastName = (emp.lastName ?: "").lowercase().trim()
+                    val fullName = "$firstName $lastName".trim()
+
+                    (firstName.length >= 3 && aliasKey.contains(firstName)) ||
+                    (lastName.length >= 3 && aliasKey.contains(lastName)) ||
+                    (fullName.length >= 3 && aliasKey.contains(fullName))
+                }
             }
 
             val shiftsMap = mutableMapOf<Int, String>()
@@ -1019,9 +1039,10 @@ fun parseScannedScheduleImageVisionTextRows(
                     .replace(Regex("\\s*PM", RegexOption.IGNORE_CASE), "")
                     .replace(Regex("\\s*[-\\u2013\\u2014]\\s*"), "-")
 
-                val shiftMatch = Regex("(\\d{1,2}-\\d{1,2})|(\\bRD\\b|\\bRRD\\b|\\bSICK\\b|\\bNS\\b)").find(cleanShift)
+                // Extract core shift code, stripping station/notes like / DISPATCH, STOCKS, RTF, DJ, etc.
+                val shiftMatch = Regex("(\\d{1,2}-\\d{1,2})|(\\bRD\\b|\\bRRD\\b|\\bSICK\\b|\\bVL\\b|\\bSL\\b|\\bNS\\b|\\bOFF\\b)", RegexOption.IGNORE_CASE).find(cleanShift)
                 if (shiftMatch != null) {
-                    cleanShift = shiftMatch.value
+                    cleanShift = shiftMatch.value.uppercase()
                 }
 
                 shiftsMap[dayIdx] = cleanShift
@@ -1029,7 +1050,7 @@ fun parseScannedScheduleImageVisionTextRows(
 
             resultRows.add(
                 ScannedEmployeeRow(
-                    scannedNameText = scannedName,
+                    scannedNameText = cleanScannedName,
                     selectedEmployee = matchedEmp,
                     shiftsByDay = shiftsMap
                 )
@@ -1048,6 +1069,7 @@ fun ScanScheduleDialog(
     onConfirm: (List<EmployeeSchedule>) -> Unit,
     onDismiss: () -> Unit
 ) {
+    val context = LocalContext.current
     var rowsState by remember { mutableStateOf(scannedRows) }
 
     AlertDialog(
@@ -1119,6 +1141,13 @@ fun ScanScheduleDialog(
                                             DropdownMenuItem(
                                                 text = { Text("${emp.firstName} ${emp.lastName ?: ""} (${emp.position ?: "Crew"})", fontSize = 12.sp) },
                                                 onClick = {
+                                                    val aliasKey = row.scannedNameText.lowercase().trim()
+                                                    if (aliasKey.isNotBlank()) {
+                                                        context.getSharedPreferences("scan_alias_map", android.content.Context.MODE_PRIVATE)
+                                                            .edit()
+                                                            .putString(aliasKey, emp.employeeNo ?: emp.id)
+                                                            .apply()
+                                                    }
                                                     rowsState = rowsState.toMutableList().apply {
                                                         this[rowIndex] = row.copy(selectedEmployee = emp)
                                                     }
