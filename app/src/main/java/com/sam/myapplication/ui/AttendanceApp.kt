@@ -2,6 +2,9 @@ package com.sam.myapplication.ui
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.ImageDecoder
+import android.os.Build
+import android.provider.MediaStore
 import android.widget.Toast
 import android.util.Log
 import android.view.View
@@ -9,6 +12,11 @@ import android.view.ViewGroup
 import android.graphics.pdf.PdfRenderer
 import android.os.ParcelFileDescriptor
 import android.net.Uri
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.ui.graphics.asAndroidPath
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.Image
 import androidx.compose.ui.graphics.asImageBitmap
 import android.webkit.JavascriptInterface
@@ -4260,6 +4268,62 @@ fun EmployeeDetailScreen(
     var targetAppraisalRecord by remember { mutableStateOf<AppraisalRecord?>(null) }
     var showAppraisalDeleteConfirmation by remember { mutableStateOf(false) }
     var imageRefreshKey by remember { mutableLongStateOf(0L) }
+    val scope = rememberCoroutineScope()
+    val snackbarHostState = remember { SnackbarHostState() }
+    var showSignatureDrawDialog by remember { mutableStateOf(false) }
+
+    val signaturePickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.GetContent()
+    ) { uri ->
+        uri?.let {
+            scope.launch(Dispatchers.IO) {
+                try {
+                    val bitmap = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                        ImageDecoder.decodeBitmap(ImageDecoder.createSource(localContext.contentResolver, uri))
+                    } else {
+                        @Suppress("DEPRECATION")
+                        MediaStore.Images.Media.getBitmap(localContext.contentResolver, uri)
+                    }
+
+                    val sigUriStr = saveSignatureBitmapToStorage(localContext, bitmap, employeeId)
+                    val updated = employee?.copy(signatureUri = sigUriStr)
+                    if (updated != null) {
+                        viewModel.updateEmployee(localContext, updated)
+                        withContext(Dispatchers.Main) {
+                            snackbarHostState.showSnackbar("✅ Signature uploaded successfully!")
+                        }
+                    }
+                } catch (e: Exception) {
+                    withContext(Dispatchers.Main) {
+                        snackbarHostState.showSnackbar("Failed to upload signature photo: ${e.message}")
+                    }
+                }
+            }
+        }
+    }
+
+    if (showSignatureDrawDialog && employee != null) {
+        SignatureDrawDialog(
+            onSaveSignature = { bitmap ->
+                showSignatureDrawDialog = false
+                scope.launch(Dispatchers.IO) {
+                    try {
+                        val sigUriStr = saveSignatureBitmapToStorage(localContext, bitmap, employeeId)
+                        val updated = employee.copy(signatureUri = sigUriStr)
+                        viewModel.updateEmployee(localContext, updated)
+                        withContext(Dispatchers.Main) {
+                            snackbarHostState.showSnackbar("✅ Digital signature saved!")
+                        }
+                    } catch (e: Exception) {
+                        withContext(Dispatchers.Main) {
+                            snackbarHostState.showSnackbar("Failed to save signature: ${e.message}")
+                        }
+                    }
+                }
+            },
+            onDismiss = { showSignatureDrawDialog = false }
+        )
+    }
     
     if (showAppraisalHistory && employee != null) {
         PerformanceAppraisalHistoryDialog(
@@ -4378,8 +4442,6 @@ fun EmployeeDetailScreen(
     }
 
     val clipboardManager = LocalClipboardManager.current
-    val snackbarHostState = remember { SnackbarHostState() }
-    val scope = rememberCoroutineScope()
 
     val detailContext = LocalContext.current
     var birthdayAlertShown by remember { mutableStateOf(hasBirthdayAlertBeenShownToday(detailContext)) }
@@ -5452,6 +5514,69 @@ fun EmployeeDetailScreen(
                             containerColor = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.7f),
                             modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)
                         )
+                    }
+
+                    // Digital Signature Section
+                    SectionHeader("Digital Signature")
+                    Card(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 4.dp),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(16.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            if (!employee?.signatureUri.isNullOrBlank()) {
+                                Surface(
+                                    color = Color.White,
+                                    shape = RoundedCornerShape(8.dp),
+                                    border = BorderStroke(1.dp, Color.Gray),
+                                    modifier = Modifier.fillMaxWidth().height(100.dp).padding(bottom = 8.dp)
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        coil.compose.AsyncImage(
+                                            model = employee?.signatureUri,
+                                            contentDescription = "Signature",
+                                            modifier = Modifier.fillMaxHeight().padding(8.dp)
+                                        )
+                                    }
+                                }
+                            } else {
+                                Text(
+                                    text = "No Digital Signature Registered",
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(bottom = 8.dp)
+                                )
+                            }
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Button(
+                                    onClick = { showSignatureDrawDialog = true },
+                                    modifier = Modifier.weight(1f),
+                                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
+                                ) {
+                                    Icon(Icons.Default.Edit, null, modifier = Modifier.size(16.dp))
+                                    Spacer(Modifier.width(4.dp))
+                                    Text("Draw Signature", fontSize = 11.sp)
+                                }
+
+                                OutlinedButton(
+                                    onClick = { signaturePickerLauncher.launch("image/*") },
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    Icon(Icons.Default.FileUpload, null, modifier = Modifier.size(16.dp))
+                                    Spacer(Modifier.width(4.dp))
+                                    Text("Upload Photo", fontSize = 11.sp)
+                                }
+                            }
+                        }
                     }
 
                     // Detailed Information
@@ -10651,7 +10776,17 @@ fun generateBreaklistHtmlXls(
     val mgmtList = activeEmps.filter { emp ->
         val pos = (emp.position ?: "").lowercase()
         mgmtPositions.any { pos.contains(it) }
-    }.sortedBy { it.firstName }
+    }.sortedWith(Comparator { a, b ->
+        val nameA = "${a.firstName ?: ""} ${a.middleName ?: ""} ${a.lastName ?: ""}".uppercase().trim()
+        val nameB = "${b.firstName ?: ""} ${b.middleName ?: ""} ${b.lastName ?: ""}".uppercase().trim()
+
+        val isEmieA = nameA.contains("EMIE") || nameA.contains("HERMINIA") || nameA.contains("ANDRES")
+        val isEmieB = nameB.contains("EMIE") || nameB.contains("HERMINIA") || nameB.contains("ANDRES")
+
+        if (isEmieA && !isEmieB) -1
+        else if (!isEmieA && isEmieB) 1
+        else (a.firstName ?: "").compareTo(b.firstName ?: "", ignoreCase = true)
+    })
 
     val scList = activeEmps.filter { emp ->
         val pos = (emp.position ?: "").lowercase()
@@ -10664,7 +10799,17 @@ fun generateBreaklistHtmlXls(
         val isMgmt = mgmtPositions.any { pos.contains(it) }
         val isSC = scPositions.any { pos.contains(it) }
         !isMgmt && !isSC
-    }.sortedBy { it.firstName }
+    }.sortedWith(Comparator { a, b ->
+        val posA = (a.position ?: "").lowercase()
+        val posB = (b.position ?: "").lowercase()
+
+        val isTlA = posA.contains("team leader") || posA == "tl"
+        val isTlB = posB.contains("team leader") || posB == "tl"
+
+        if (isTlA && !isTlB) -1
+        else if (!isTlA && isTlB) 1
+        else (a.firstName ?: "").compareTo(b.firstName ?: "", ignoreCase = true)
+    })
 
     fun calculateManHours(schedText: String?): String {
         if (schedText.isNullOrBlank()) return ""
@@ -10724,12 +10869,26 @@ fun generateBreaklistHtmlXls(
     sb.append("<th class=\"header-col\" style=\"width: 60px;\">1HR</th>")
     sb.append("</tr>")
 
+    var totalMnhrSum = 0
+    var totalOtSum = 0
+
     fun appendRow(emp: Employee) {
         val empNo = emp.employeeNo ?: emp.id
         val fullName = "${emp.firstName ?: ""} ${emp.middleName ?: ""} ${emp.lastName ?: ""}".replace("\\s+".toRegex(), " ").trim().uppercase()
         val s = schedules.find { it.employeeId == empNo && it.date == selectedDateStr }
         val schedText = s?.scheduleText ?: s?.tag ?: ""
         val h = calculateBreaklistHours(schedText)
+
+        if (h.isSickLeave) return
+
+        val mnhrVal = h.mnhr.toIntOrNull() ?: 0
+        val otVal = h.overtime.toIntOrNull() ?: 0
+        totalMnhrSum += mnhrVal
+        totalOtSum += otVal
+
+        val sigCell = if (!emp.signatureUri.isNullOrBlank()) {
+            "<img src=\"${emp.signatureUri}\" style=\"max-height:22px; max-width:90px;\">"
+        } else ""
 
         sb.append("<tr>")
         sb.append("<td class=\"data-id\">").append(empNo).append("</td>")
@@ -10740,7 +10899,7 @@ fun generateBreaklistHtmlXls(
         sb.append("<td class=\"data-blank\"></td>")
         sb.append("<td class=\"data-blank\"></td>")
         sb.append("<td class=\"data-mnhr\" style=\"color:#16A34A; font-weight:bold;\">").append(if (h.has1HrBreak) "✔" else "").append("</td>")
-        sb.append("<td class=\"data-blank\"></td>")
+        sb.append("<td class=\"data-blank\" style=\"text-align:center;\">").append(sigCell).append("</td>")
         sb.append("</tr>")
     }
 
@@ -10751,9 +10910,15 @@ fun generateBreaklistHtmlXls(
     fusionList.forEach { appendRow(it) }
 
     sb.append("<tr>")
-    sb.append("<td colspan=\"3\" class=\"data-name\" style=\"font-weight: 900;\">TOTAL MNHRS</td>")
-    sb.append("<td class=\"data-mnhr\"></td>")
+    sb.append("<td colspan=\"3\" class=\"data-name\" style=\"font-weight: 900; text-align: right; padding-right: 6px;\">TOTAL MNHRS</td>")
+    sb.append("<td class=\"data-mnhr\" style=\"font-weight: 900;\">").append(totalMnhrSum).append("</td>")
     sb.append("<td colspan=\"5\" class=\"data-blank\"></td>")
+    sb.append("</tr>")
+
+    sb.append("<tr>")
+    sb.append("<td colspan=\"4\" class=\"data-name\" style=\"font-weight: 900; text-align: right; padding-right: 6px;\">TOTAL OVERTIME</td>")
+    sb.append("<td class=\"data-mnhr\" style=\"font-weight: 900; color: #CC0000;\">").append(totalOtSum).append("</td>")
+    sb.append("<td colspan=\"4\" class=\"data-blank\"></td>")
     sb.append("</tr>")
 
     sb.append("</table>")
@@ -11084,6 +11249,120 @@ fun BreaklistSheetDialog(
         dismissButton = {
             TextButton(onClick = onDismiss) {
                 Text("Close")
+            }
+        }
+    )
+}
+
+fun saveSignatureBitmapToStorage(context: Context, bitmap: Bitmap, employeeId: String): String {
+    val sigDir = java.io.File(context.filesDir, "signatures")
+    if (!sigDir.exists()) sigDir.mkdirs()
+    val file = java.io.File(sigDir, "sig_${employeeId.replace("/", "_")}.png")
+    java.io.FileOutputStream(file).use { out ->
+        bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
+    }
+    return Uri.fromFile(file).toString()
+}
+
+@Composable
+fun SignatureDrawDialog(
+    onSaveSignature: (Bitmap) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val pathState = remember { mutableStateListOf<androidx.compose.ui.graphics.Path>() }
+    var currentPath by remember { mutableStateOf<androidx.compose.ui.graphics.Path?>(null) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("Draw Digital Signature", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                TextButton(onClick = {
+                    pathState.clear()
+                    currentPath = null
+                }) {
+                    Text("Clear", color = Color.Red)
+                }
+            }
+        },
+        text = {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Text("Draw signature below using your finger:", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(Modifier.height(8.dp))
+
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(180.dp)
+                        .background(Color.White, RoundedCornerShape(8.dp))
+                        .border(1.5.dp, Color.Black, RoundedCornerShape(8.dp))
+                        .pointerInput(Unit) {
+                            detectDragGestures(
+                                onDragStart = { offset ->
+                                    val newPath = androidx.compose.ui.graphics.Path().apply { moveTo(offset.x, offset.y) }
+                                    currentPath = newPath
+                                    pathState.add(newPath)
+                                },
+                                onDrag = { change, _ ->
+                                    currentPath?.lineTo(change.position.x, change.position.y)
+                                },
+                                onDragEnd = {
+                                    currentPath = null
+                                }
+                            )
+                        }
+                ) {
+                    Canvas(modifier = Modifier.fillMaxSize()) {
+                        pathState.forEach { path ->
+                            drawPath(
+                                path = path,
+                                color = Color.Black,
+                                style = androidx.compose.ui.graphics.drawscope.Stroke(
+                                    width = 4.dp.toPx(),
+                                    cap = androidx.compose.ui.graphics.StrokeCap.Round,
+                                    join = androidx.compose.ui.graphics.StrokeJoin.Round
+                                )
+                            )
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = {
+                    if (pathState.isNotEmpty()) {
+                        val bitmap = Bitmap.createBitmap(400, 180, Bitmap.Config.ARGB_8888)
+                        val canvas = android.graphics.Canvas(bitmap)
+                        canvas.drawColor(android.graphics.Color.WHITE)
+
+                        val paint = android.graphics.Paint().apply {
+                            color = android.graphics.Color.BLACK
+                            style = android.graphics.Paint.Style.STROKE
+                            strokeWidth = 6f
+                            strokeCap = android.graphics.Paint.Cap.ROUND
+                            strokeJoin = android.graphics.Paint.Join.ROUND
+                            isAntiAlias = true
+                        }
+
+                        pathState.forEach { composePath ->
+                            canvas.drawPath(composePath.asAndroidPath(), paint)
+                        }
+
+                        onSaveSignature(bitmap)
+                    }
+                }
+            ) {
+                Text("Save Signature")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Cancel")
             }
         }
     )
