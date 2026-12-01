@@ -30,6 +30,9 @@ import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
@@ -83,33 +86,42 @@ fun SchedulerScreen(
     var isScanningPhoto by remember { mutableStateOf(false) }
 
     val scanSchedPickerLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.GetContent()
-    ) { uri ->
-        uri?.let {
+        contract = ActivityResultContracts.GetMultipleContents()
+    ) { uris ->
+        if (uris.isNotEmpty()) {
             isScanningPhoto = true
             scope.launch(Dispatchers.IO) {
                 try {
-                    val inputImage = InputImage.fromFilePath(context, uri)
+                    val accumulatedItems = mutableListOf<ScannedScheduleItem>()
                     val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
-                    recognizer.process(inputImage)
-                        .addOnSuccessListener { visionText ->
-                            val rawText = visionText.text
-                            val extracted = parseScannedScheduleImageText(rawText, allEmployees, weekDates)
-                            scannedItems = extracted
-                            isScanningPhoto = false
-                            if (extracted.isNotEmpty()) {
-                                showScanPreviewDialog = true
-                            } else {
-                                scope.launch { snackbarHostState.showSnackbar("No employee shifts detected in photo.") }
-                            }
+
+                    uris.forEach { uri ->
+                        val inputImage = InputImage.fromFilePath(context, uri)
+                        val visionText = kotlinx.coroutines.suspendCancellableCoroutine { cont ->
+                            recognizer.process(inputImage)
+                                .addOnSuccessListener { vt -> cont.resume(vt) }
+                                .addOnFailureListener { e -> cont.resumeWithException(e) }
                         }
-                        .addOnFailureListener { e: Exception ->
-                            isScanningPhoto = false
-                            scope.launch { snackbarHostState.showSnackbar("Scan error: ${e.message}") }
+                        val extracted = parseScannedScheduleImageVisionText(visionText, allEmployees, weekDates)
+                        accumulatedItems.addAll(extracted)
+                    }
+
+                    val distinctItems = accumulatedItems.distinctBy { "${it.employeeId}_${it.date}" }
+                    scannedItems = distinctItems
+                    isScanningPhoto = false
+
+                    withContext(Dispatchers.Main) {
+                        if (distinctItems.isNotEmpty()) {
+                            showScanPreviewDialog = true
+                        } else {
+                            scope.launch { snackbarHostState.showSnackbar("No employee shifts detected in photo(s).") }
                         }
+                    }
                 } catch (e: Exception) {
                     isScanningPhoto = false
-                    scope.launch { snackbarHostState.showSnackbar("Failed to process image: ${e.message}") }
+                    withContext(Dispatchers.Main) {
+                        scope.launch { snackbarHostState.showSnackbar("Failed to process image: ${e.message}") }
+                    }
                 }
             }
         }
@@ -627,23 +639,13 @@ fun EmployeeScheduleRow(
                 val shiftText = (schedule?.scheduleText ?: schedule?.tag ?: "").trim()
                 val textLower = shiftText.lowercase()
 
-                val (boxColor, boxFontColor) = remember(schedule, shiftText) {
-                    if (schedule?.color != null) {
-                        Pair(Color(schedule.color), schedule.fontColor?.let { Color(it) } ?: Color.White)
-                    } else when {
-                        textLower == "rd" || textLower == "rrd" || textLower == "off" -> Pair(Color(0xFF2563EB), Color.White)
-                        textLower == "sick" || textLower.contains("sick") || textLower == "sl" -> Pair(Color(0xFFDC2626), Color.White)
-                        textLower == "ns" || textLower == "vacant" -> Pair(Color(0xFFF59E0B), Color.Black)
-                        textLower.endsWith("dp") || textLower.endsWith("ca") || textLower.contains("cover") -> Pair(Color(0xFF16A34A), Color.White)
-                        textLower.contains("tc") || textLower.contains("training") -> Pair(Color(0xFF9333EA), Color.White)
-
-                        Regex("^(6|7|8|9)[-\\s:]").containsMatchIn(textLower) || textLower.startsWith("8-") || textLower.startsWith("9-") -> Pair(Color(0xFFE0F2FE), Color(0xFF0369A1))
-                        Regex("^(10|11|12)[-\\s:]").containsMatchIn(textLower) || textLower.startsWith("11-") || textLower.startsWith("12-") -> Pair(Color(0xFFFEF3C7), Color(0xFF92400E))
-                        Regex("^(1|2|3|4|5)[-\\s:]").containsMatchIn(textLower) || textLower.startsWith("1-") || textLower.startsWith("2-") -> Pair(Color(0xFFF3E8FF), Color(0xFF6B21A8))
-
-                        else -> Pair(Color.White, Color.Black)
-                    }
+                val boxColor = schedule?.color?.let { Color(it) } ?: when (schedule?.tag) {
+                    "RD", "RRD", "VL" -> Color(0xFF64B5F6)
+                    "SICK", "SL" -> Color(0xFFE57373)
+                    "NS" -> Color(0xFFFFB74D)
+                    else -> Color.White
                 }
+                val boxFontColor = schedule?.fontColor?.let { Color(it) } ?: if (schedule?.tag != null && schedule.tag != "HIDDEN") Color.White else Color.Black
 
                 Box(modifier = Modifier.weight(1f).fillMaxHeight().background(boxColor).border(0.5.dp, Color.Black).clickable { onClick(date) }.padding(if (isLandscape) 1.dp else 2.dp), contentAlignment = Alignment.Center) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
@@ -779,7 +781,15 @@ fun ScheduleEditDialog(employee: Employee, date: LocalDate, currentSchedule: Emp
     var selectedColor by remember { mutableStateOf(currentSchedule?.color?.let { Color(it) } ?: Color.Transparent) }
     var expandedDropdown by remember { mutableStateOf(false) }
     val sortedTemplates = templates.sortedBy { it.timeRange }
-    val colors = listOf(Color.Transparent, Color(0xFFE3F2FD), Color(0xFFF1F8E9), Color(0xFFFFF3E0), Color(0xFFFFEBEE), Color(0xFFF3E5F5), Color(0xFFEFEBE9), Color(0xFFECEFF1), Color.Red.copy(alpha = 0.2f), Color(0xFFFFA500).copy(alpha = 0.2f), Color.Yellow.copy(alpha = 0.2f), Color.Green.copy(alpha = 0.2f), Color.Blue.copy(alpha = 0.2f), Color(0xFF4B0082).copy(alpha = 0.2f), Color(0xFFEE82EE).copy(alpha = 0.2f))
+    val colors = listOf(
+        Color.Transparent, Color.White,
+        Color(0xFFE0F2FE), Color(0xFFFEF3C7), Color(0xFFF3E8FF), Color(0xFFDCFCE7), Color(0xFFFFE4E6),
+        Color(0xFF64B5F6), Color(0xFF2563EB), Color(0xFFE57373), Color(0xFFDC2626),
+        Color(0xFFFFB74D), Color(0xFFF59E0B), Color(0xFF81C784), Color(0xFF16A34A),
+        Color(0xFFBA68C8), Color(0xFF9333EA), Color(0xFFFF8A65), Color(0xFFEA580C),
+        Color(0xFF4DD0E1), Color(0xFF06B6D4), Color(0xFFAED581), Color(0xFFFFD54F),
+        Color(0xFFFF80AB), Color(0xFF90A4AE), Color(0xFF263238)
+    )
     AlertDialog(onDismissRequest = onDismiss, title = { Text("Schedule for ${employee.firstName} on ${date.format(DateTimeFormatter.ofPattern("MMM d"))}") }, text = {
         Column {
             Text("Select Shift:", fontWeight = FontWeight.Bold)
@@ -797,11 +807,11 @@ fun ScheduleEditDialog(employee: Employee, date: LocalDate, currentSchedule: Emp
             HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
             Text("Mini Tag / Superscript:", fontWeight = FontWeight.Bold)
             var superText by remember { mutableStateOf(currentSchedule?.superscript ?: "") }
-            OutlinedTextField(value = superText, onValueChange = { superText = it; if (currentSchedule != null) onSave(currentSchedule.copy(superscript = it)) }, label = { Text("e.g. RTF, DP, CA, DJ") }, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp), singleLine = true)
-            Row(modifier = Modifier.padding(vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) { listOf("RTF", "DP", "CA", "DJ").forEach { tag -> AssistChip(onClick = { superText = tag; if (currentSchedule != null) onSave(currentSchedule.copy(superscript = tag)) else onSave(EmployeeSchedule(employee.id, date.toString(), superscript = tag)) }, label = { Text(tag, fontSize = 10.sp) }) } }
+            OutlinedTextField(value = superText, onValueChange = { superText = it; if (currentSchedule != null) onSave(currentSchedule.copy(superscript = it)) }, label = { Text("e.g. RTF, DP, CA, DJ, Kiosk, 2nd TC") }, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp), singleLine = true)
+            Row(modifier = Modifier.padding(vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) { listOf("RTF", "DP", "CA", "DJ", "Kiosk", "2nd TC").forEach { tag -> AssistChip(onClick = { superText = tag; if (currentSchedule != null) onSave(currentSchedule.copy(superscript = tag)) else onSave(EmployeeSchedule(employee.id, date.toString(), superscript = tag)) }, label = { Text(tag, fontSize = 10.sp) }) } }
             HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
             Text("Quick Tags:", fontWeight = FontWeight.Bold)
-            Row(modifier = Modifier.padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) { listOf("RD", "RRD", "SICK", "NS").forEach { tag -> Button(onClick = { onSave(EmployeeSchedule(employee.id, date.toString(), tag = tag)) }, colors = ButtonDefaults.buttonColors(containerColor = when(tag) { "RD", "RRD" -> Color(0xFF1E88E5); "SICK" -> Color(0xFFD32F2F); "NS" -> Color(0xFFF57C00); else -> MaterialTheme.colorScheme.primary }), contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)) { Text(tag, fontSize = 12.sp) } } }
+            Row(modifier = Modifier.padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) { listOf("RD", "RRD", "VL", "SL", "SICK", "NS").forEach { tag -> Button(onClick = { onSave(EmployeeSchedule(employee.id, date.toString(), tag = tag)) }, colors = ButtonDefaults.buttonColors(containerColor = when(tag) { "RD", "RRD", "VL" -> Color(0xFF1E88E5); "SICK", "SL" -> Color(0xFFD32F2F); "NS" -> Color(0xFFF57C00); else -> MaterialTheme.colorScheme.primary }), contentPadding = PaddingValues(horizontal = 6.dp, vertical = 4.dp)) { Text(tag, fontSize = 11.sp, fontWeight = FontWeight.Bold) } } }
             if (currentSchedule != null) {
                 HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
                 Button(onClick = { onPostToDTR(currentSchedule) }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2E7D32)), shape = RoundedCornerShape(8.dp)) { Icon(Icons.Default.Send, null, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text("Post to DTR Terminal") }
@@ -955,4 +965,107 @@ fun ScanScheduleDialog(
             }
         }
     )
+}
+
+data class OcrTextElement(
+    val text: String,
+    val x: Int,
+    val y: Int
+)
+
+fun parseScannedScheduleImageVisionText(
+    visionText: com.google.mlkit.vision.text.Text,
+    allEmployees: List<Employee>,
+    weekDates: List<LocalDate>
+): List<ScannedScheduleItem> {
+    val dayNames = listOf("MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY", "SUNDAY")
+    val items = mutableListOf<ScannedScheduleItem>()
+
+    val rawElements = mutableListOf<OcrTextElement>()
+    visionText.textBlocks.forEach { block ->
+        block.lines.forEach { line ->
+            line.elements.forEach { element ->
+                val box = element.boundingBox
+                if (box != null) {
+                    rawElements.add(
+                        OcrTextElement(
+                            text = element.text,
+                            x = box.left,
+                            y = (box.top + box.bottom) / 2
+                        )
+                    )
+                }
+            }
+        }
+    }
+
+    if (rawElements.isEmpty()) {
+        return parseScannedScheduleImageText(visionText.text, allEmployees, weekDates)
+    }
+
+    val rows = mutableListOf<MutableList<OcrTextElement>>()
+    rawElements.sortBy { it.y }
+
+    rawElements.forEach { element ->
+        val matchingRow = rows.find { row ->
+            row.isNotEmpty() && kotlin.math.abs(row.first().y - element.y) < 30
+        }
+        if (matchingRow != null) {
+            matchingRow.add(element)
+        } else {
+            rows.add(mutableListOf(element))
+        }
+    }
+
+    val activeEmps = allEmployees.filter { it.position != "Excrew" }
+
+    rows.forEach { rowElements ->
+        rowElements.sortBy { it.x }
+        val rowCombinedText = rowElements.joinToString(" ") { it.text }
+
+        val matchedEmp = activeEmps.find { emp ->
+            val firstName = (emp.firstName ?: "").lowercase().trim()
+            val lastName = (emp.lastName ?: "").lowercase().trim()
+            val fullName = "$firstName $lastName".trim()
+            val lineLow = rowCombinedText.lowercase()
+
+            (firstName.length >= 3 && lineLow.contains(firstName)) ||
+            (lastName.length >= 3 && lineLow.contains(lastName)) ||
+            (fullName.length >= 4 && lineLow.contains(fullName))
+        }
+
+        if (matchedEmp != null) {
+            val empNo = matchedEmp.employeeNo ?: matchedEmp.id
+
+            val shiftMatches = Regex("(\\d{1,2}\\s*(?:AM|PM)?\\s*[-\\u2013\\u2014]\\s*\\d{1,2}\\s*(?:AM|PM)?)|(\\bRD\\b|\\bRRD\\b|\\bSICK\\b|\\bNS\\b)", RegexOption.IGNORE_CASE)
+                .findAll(rowCombinedText)
+                .map { it.value }
+                .toList()
+
+            shiftMatches.forEachIndexed { dayIdx, rawShift ->
+                if (dayIdx < 7 && dayIdx < weekDates.size) {
+                    val cleanShift = rawShift.trim().uppercase()
+                        .replace(Regex("\\s*AM", RegexOption.IGNORE_CASE), "")
+                        .replace(Regex("\\s*PM", RegexOption.IGNORE_CASE), "")
+                        .replace(Regex("\\s*[-\\u2013\\u2014]\\s*"), "-")
+
+                    items.add(
+                        ScannedScheduleItem(
+                            employeeId = empNo,
+                            employeeName = "${matchedEmp.firstName ?: ""} ${matchedEmp.lastName ?: ""}".trim(),
+                            date = weekDates[dayIdx].toString(),
+                            dayName = dayNames[dayIdx],
+                            shiftText = cleanShift
+                        )
+                    )
+                }
+            }
+        }
+    }
+
+    if (items.isEmpty()) {
+        return parseScannedScheduleImageText(visionText.text, allEmployees, weekDates)
+    }
+
+    return items
 }

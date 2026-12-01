@@ -804,17 +804,21 @@
             </div>
             <div>
                 <label class="info-label">Mini Tag / Superscript</label>
-                <input type="text" id="sched-super-input" class="bg-space-950 border border-white/10 text-white rounded-lg px-4 py-3 text-sm w-full outline-none focus:ring-1 focus:ring-cyan-500" placeholder="RTF, DP, CA, DJ...">
-                <div class="flex gap-1 mt-2">
+                <input type="text" id="sched-super-input" class="bg-space-950 border border-white/10 text-white rounded-lg px-4 py-3 text-sm w-full outline-none focus:ring-1 focus:ring-cyan-500" placeholder="RTF, DP, CA, DJ, Kiosk, 2nd TC...">
+                <div class="flex flex-wrap gap-1 mt-2">
                     <button onclick="document.getElementById('sched-super-input').value='RTF'" class="bg-white/5 border border-white/10 text-[8px] text-space-400 px-2 py-1 rounded hover:bg-white/10">RTF</button>
                     <button onclick="document.getElementById('sched-super-input').value='DP'" class="bg-white/5 border border-white/10 text-[8px] text-space-400 px-2 py-1 rounded hover:bg-white/10">DP</button>
                     <button onclick="document.getElementById('sched-super-input').value='CA'" class="bg-white/5 border border-white/10 text-[8px] text-space-400 px-2 py-1 rounded hover:bg-white/10">CA</button>
                     <button onclick="document.getElementById('sched-super-input').value='DJ'" class="bg-white/5 border border-white/10 text-[8px] text-space-400 px-2 py-1 rounded hover:bg-white/10">DJ</button>
+                    <button onclick="document.getElementById('sched-super-input').value='Kiosk'" class="bg-white/5 border border-white/10 text-[8px] text-space-400 px-2 py-1 rounded hover:bg-white/10">Kiosk</button>
+                    <button onclick="document.getElementById('sched-super-input').value='2nd TC'" class="bg-white/5 border border-white/10 text-[8px] text-space-400 px-2 py-1 rounded hover:bg-white/10">2nd TC</button>
                 </div>
             </div>
-            <div class="grid grid-cols-2 gap-2">
+            <div class="grid grid-cols-3 gap-2">
                 <button onclick="applyQuickTag('RD')" class="py-2 bg-blue-500/20 border border-blue-500/30 text-blue-400 text-[10px] font-black uppercase rounded-lg hover:bg-blue-500/30">RD</button>
                 <button onclick="applyQuickTag('RRD')" class="py-2 bg-blue-500/20 border border-blue-500/30 text-blue-400 text-[10px] font-black uppercase rounded-lg hover:bg-blue-500/30">RRD</button>
+                <button onclick="applyQuickTag('VL')" class="py-2 bg-blue-500/20 border border-blue-500/30 text-blue-400 text-[10px] font-black uppercase rounded-lg hover:bg-blue-500/30">VL</button>
+                <button onclick="applyQuickTag('SL')" class="py-2 bg-rose-500/20 border border-rose-500/30 text-rose-400 text-[10px] font-black uppercase rounded-lg hover:bg-rose-500/30">SL</button>
                 <button onclick="applyQuickTag('SICK')" class="py-2 bg-rose-500/20 border border-rose-500/30 text-rose-400 text-[10px] font-black uppercase rounded-lg hover:bg-rose-500/30">SICK</button>
                 <button onclick="applyQuickTag('NS')" class="py-2 bg-amber-500/20 border border-amber-500/30 text-amber-400 text-[10px] font-black uppercase rounded-lg hover:bg-amber-500/30">NS</button>
             </div>
