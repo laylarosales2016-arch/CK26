@@ -6013,9 +6013,13 @@
             const timeOut = coffeeRec && coffeeRec.time_out ? coffeeRec.time_out : '';
             const timeIn = coffeeRec && coffeeRec.time_in ? coffeeRec.time_in : '';
 
-            const sigHtml = emp.signature_uri
-                ? `<img src="${emp.signature_uri}" style="max-height: 22px; max-width: 90px; margin: 0 auto; display: block;">`
-                : '';
+            let sigHtml = '';
+            if (emp.signature_uri) {
+                const sigUri = emp.signature_uri.trim();
+                if (sigUri.startsWith('data:image/') || sigUri.startsWith('http://') || sigUri.startsWith('https://')) {
+                    sigHtml = `<img src="${sigUri}" style="max-height: 22px; max-width: 90px; margin: 0 auto; display: block;" onerror="this.style.display='none'">`;
+                }
+            }
 
             return `
                 <tr style="height: 24px;">

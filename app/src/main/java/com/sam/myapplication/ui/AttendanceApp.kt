@@ -11254,14 +11254,16 @@ fun BreaklistSheetDialog(
     )
 }
 
+fun convertBitmapToBase64Png(bitmap: Bitmap): String {
+    val baos = java.io.ByteArrayOutputStream()
+    bitmap.compress(Bitmap.CompressFormat.PNG, 100, baos)
+    val bytes = baos.toByteArray()
+    val base64Str = android.util.Base64.encodeToString(bytes, android.util.Base64.NO_WRAP)
+    return "data:image/png;base64,$base64Str"
+}
+
 fun saveSignatureBitmapToStorage(context: Context, bitmap: Bitmap, employeeId: String): String {
-    val sigDir = java.io.File(context.filesDir, "signatures")
-    if (!sigDir.exists()) sigDir.mkdirs()
-    val file = java.io.File(sigDir, "sig_${employeeId.replace("/", "_")}.png")
-    java.io.FileOutputStream(file).use { out ->
-        bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
-    }
-    return Uri.fromFile(file).toString()
+    return convertBitmapToBase64Png(bitmap)
 }
 
 @Composable
