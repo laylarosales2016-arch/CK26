@@ -3262,42 +3262,60 @@
             "Certified Stations"
         ];
 
-        const rows = filtered.map(emp => {
+        let html = `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40">`;
+        html += `<head><meta charset="utf-8"><!--[if gte mso 9]><xml><x:ExcelWorkbook><x:ExcelWorksheets><x:ExcelWorksheet><x:Name>Masterlist</x:Name><x:WorksheetOptions><x:DisplayGridlines/><x:FitToPage/><x:Print><x:FitWidth>1</x:FitWidth><x:FitHeight>0</x:FitHeight></x:Print></x:WorksheetOptions></x:ExcelWorksheet></x:ExcelWorksheets></x:ExcelWorkbook></xml><![endif]-->`;
+        html += `<style>
+            table { border-collapse: collapse; width: max-content; font-family: Arial, sans-serif; }
+            th { background-color: #0b0f19; color: #22d3ee; font-weight: bold; padding: 8px 12px; white-space: nowrap; height: 28px; text-align: center; border: 1px solid #334155; }
+            td { padding: 6px 12px; white-space: nowrap; height: 24px; vertical-align: middle; border: 1px solid #cbd5e1; mso-number-format: "\\@"; }
+        </style></head><body><table border="1">`;
+
+        html += `<tr>${headers.map(h => `<th>${h}</th>`).join('')}</tr>`;
+
+        filtered.forEach(emp => {
             const certList = getCertifiedPositionsArray(emp);
             const certCount = certList.length;
             const certListStr = certList.join(" / ");
             const age = calculateAge(emp.birthday);
-            return [
-                `"${emp.employee_no || ''}"`,
-                `"${emp.first_name || ''}"`,
-                `"${emp.middle_name || ''}"`,
-                `"${emp.last_name || ''}"`,
-                `"${emp.date_hired || ''}"`,
-                `"${emp.birthday || ''}"`,
-                `"${age !== null ? age : ''}"`,
-                `"${emp.position || 'Crew'}"`,
-                `"${emp.marital_status || 'Single'}"`,
-                `"${emp.phone_number || emp.cp_number || ''}"`,
-                `"${emp.email || ''}"`,
-                `"${emp.location || ''}"`,
-                `"${emp.sss || ''}"`,
-                `"${emp.tin_number || ''}"`,
-                `"${emp.phil_health || ''}"`,
-                `"${emp.pagibig || ''}"`,
-                `"${emp.emergency_contact_name || ''}"`,
-                `"${emp.emergency_contact_relationship || ''}"`,
-                `"${emp.emergency_contact_phone || ''}"`,
-                `"${certCount}"`,
-                `"${certListStr}"`
-            ].join(",");
+            const empNo = emp.employee_no || '';
+            const phone = emp.phone_number || emp.cp_number || '';
+
+            html += `<tr>
+                <td style="mso-number-format:'\\@';">${empNo}</td>
+                <td>${emp.first_name || ''}</td>
+                <td>${emp.middle_name || ''}</td>
+                <td>${emp.last_name || ''}</td>
+                <td style="mso-number-format:'\\@';">${emp.date_hired || ''}</td>
+                <td style="mso-number-format:'\\@';">${emp.birthday || ''}</td>
+                <td>${age !== null ? age + ' yrs' : ''}</td>
+                <td>${emp.position || 'Crew'}</td>
+                <td>${emp.marital_status || 'Single'}</td>
+                <td style="mso-number-format:'\\@';">${phone}</td>
+                <td>${emp.email || ''}</td>
+                <td>${emp.location || ''}</td>
+                <td style="mso-number-format:'\\@';">${emp.sss || ''}</td>
+                <td style="mso-number-format:'\\@';">${emp.tin_number || ''}</td>
+                <td style="mso-number-format:'\\@';">${emp.phil_health || ''}</td>
+                <td style="mso-number-format:'\\@';">${emp.pagibig || ''}</td>
+                <td>${emp.emergency_contact_name || ''}</td>
+                <td>${emp.emergency_contact_relationship || ''}</td>
+                <td style="mso-number-format:'\\@';">${emp.emergency_contact_phone || ''}</td>
+                <td style="text-align: center;">${certCount}</td>
+                <td>${certListStr}</td>
+            </tr>`;
         });
 
-        const csvContent = "data:text/csv;charset=utf-8,\uFEFF" + [headers.join(","), ...rows].join("\n");
-        const encodedUri = encodeURI(csvContent);
+        html += `</table></body></html>`;
+
+        const blob = new Blob([html], { type: 'application/vnd.ms-excel;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
         const link = document.createElement("a");
-        link.setAttribute("href", encodedUri);
-        link.setAttribute("download", `Chowking_Masterlist_${new Date().toISOString().split('T')[0]}.csv`);
+        link.href = url;
+        link.download = `Chowking_Masterlist_${new Date().toISOString().split('T')[0]}.xls`;
         document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        URL.revokeObjectURL(url);
         link.click();
         document.body.removeChild(link);
     }
@@ -5896,21 +5914,86 @@
 
     function exportBreaklistCSV() {
         const selectedDateStr = document.getElementById('breaklist-date')?.value || getISOStr(new Date());
-        const activeEmps = (employees || []).filter(e => !(e.position || '').toLowerCase().includes('excrew'));
+
+        const systemAccounts = ["fusion", "chowking", "admin", "nocturnal", "medal", "chowking sm clark", "admin fusion"];
+        const activeEmps = (employees || []).filter(e => {
+            const pos = (e.position || '').toLowerCase();
+            const fullName = `${e.first_name || ''} ${e.last_name || ''}`.toLowerCase().trim();
+            const empNo = (e.employee_no || e.id || '').toLowerCase();
+            return !pos.includes('excrew') &&
+                   !systemAccounts.includes(fullName) &&
+                   !systemAccounts.includes(empNo) &&
+                   !systemAccounts.includes(pos);
+        });
+
+        const mgmtPositions = ["manager", "assistant manager", "coordinator", "supervisor", "administrator"];
+        const scPositions = ["senior crew", "sc", "shift supervisor"];
+
+        const mgmtList = activeEmps.filter(e => {
+            const pos = (e.position || '').toLowerCase();
+            return mgmtPositions.some(m => pos.includes(m));
+        }).sort((a, b) => (a.first_name || '').localeCompare(b.first_name || ''));
+
+        const scList = activeEmps.filter(e => {
+            const pos = (e.position || '').toLowerCase();
+            const isMgmt = mgmtPositions.some(m => pos.includes(m));
+            return !isMgmt && scPositions.some(s => pos.includes(s));
+        }).sort((a, b) => (a.first_name || '').localeCompare(b.first_name || ''));
+
+        const fusionList = activeEmps.filter(e => {
+            const pos = (e.position || '').toLowerCase();
+            const isMgmt = mgmtPositions.some(m => pos.includes(m));
+            const isSC = scPositions.some(s => pos.includes(s));
+            return !isMgmt && !isSC;
+        }).sort((a, b) => (a.first_name || '').localeCompare(b.first_name || ''));
+
+        function calculateManHours(schedText) {
+            if (!schedText || typeof schedText !== 'string') return '';
+            const clean = schedText.trim().toLowerCase();
+            if (clean === 'rd' || clean === 'rrd' || clean === 'sick' || clean === 'off' || clean === 'ns') return '0';
+            const match = clean.match(/(\d+)-(\d+)/);
+            if (match) {
+                let start = parseInt(match[1]);
+                let end = parseInt(match[2]);
+                if (end <= start) end += 12;
+                const hours = end - start;
+                return hours > 0 ? hours.toString() : '8';
+            }
+            return '8';
+        }
+
+        function formatExcelTextCell(text) {
+            if (!text) return '""';
+            const clean = String(text).trim();
+            if (/^\d{1,2}-\d{1,2}/.test(clean)) {
+                return `="${clean}"`;
+            }
+            return `"${clean}"`;
+        }
 
         let csv = `Breaklist - CKSMCLARK,DATE: ${selectedDateStr}\n`;
         csv += `ID #,NAME,SCHEDULE,TOTAL MNHR,OVERTIME,15 MIN OUT,15 MIN IN,1HR,Signature\n`;
 
-        activeEmps.forEach(emp => {
+        function appendEmpCsvRow(emp) {
             const empNo = emp.employee_no || emp.id || '';
-            const fullName = `"${(emp.first_name || '')} ${(emp.last_name || '')}".trim().toUpperCase()`;
+            const fullName = `${emp.first_name || ''} ${emp.middle_name || ''} ${emp.last_name || ''}`.replace(/\s+/g, ' ').trim().toUpperCase();
             let schedText = '';
             if (window.weeklySchedules && Array.isArray(window.weeklySchedules)) {
                 const s = window.weeklySchedules.find(item => item.employee_id === empNo && item.date === selectedDateStr);
                 if (s) schedText = s.schedule_text || s.tag || '';
             }
-            csv += `"${empNo}",${fullName},"${schedText}",,,\n`;
-        });
+            const excelSchedText = formatExcelTextCell(schedText);
+            const mnhr = calculateManHours(schedText);
+            return `"${empNo}","${fullName}",${excelSchedText},"${mnhr}",,,, \n`;
+        }
+
+        mgmtList.forEach(e => { csv += appendEmpCsvRow(e); });
+        csv += `SC,,,,,,,,\n`;
+        scList.forEach(e => { csv += appendEmpCsvRow(e); });
+        csv += `FUSION,,,,,,,,\n`;
+        fusionList.forEach(e => { csv += appendEmpCsvRow(e); });
+        csv += `TOTAL MNHRS,,,,,,,,\n`;
+        csv += `"We are not just a TEAM, we are FAMILY.",,,,,,,,\n`;
 
         const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
         const url = URL.createObjectURL(blob);

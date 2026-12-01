@@ -1279,14 +1279,14 @@ fun EmployeeListScreen(
     var showBreaklistDialog by remember { mutableStateOf(false) }
     var breaklistExportDate by remember { mutableStateOf(LocalDate.now().toString()) }
     val breaklistLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.CreateDocument("text/csv"),
+        contract = ActivityResultContracts.CreateDocument("application/vnd.ms-excel"),
         onResult = { uri ->
             uri?.let {
                 context.contentResolver.openOutputStream(it)?.use { outputStream ->
-                    val csv = generateBreaklistCSV(employees, allSchedules, breaklistExportDate)
-                    outputStream.write(csv.toByteArray(Charsets.UTF_8))
+                    val xlsHtml = generateBreaklistHtmlXls(employees, allSchedules, breaklistExportDate)
+                    outputStream.write(xlsHtml.toByteArray(Charsets.UTF_8))
                 }
-                scope.launch { snackbarHostState.showSnackbar("Breaklist exported to Excel (.csv)") }
+                scope.launch { snackbarHostState.showSnackbar("Breaklist exported to Excel (.xls)") }
             }
         }
     )
@@ -10585,7 +10585,11 @@ fun AppraisalFactorItem(title: String, subtitle: String, currentRating: Int, rea
     }
 }
 
-fun generateBreaklistCSV(employees: List<Employee>, schedules: List<EmployeeSchedule>, selectedDateStr: String): String {
+fun generateBreaklistHtmlXls(
+    employees: List<Employee>,
+    schedules: List<EmployeeSchedule>,
+    selectedDateStr: String
+): String {
     val systemAccounts = listOf("fusion", "chowking", "admin", "nocturnal", "medal", "chowking sm clark", "admin fusion")
     val activeEmps = employees.filter { emp ->
         val pos = (emp.position ?: "").lowercase()
@@ -10634,36 +10638,83 @@ fun generateBreaklistCSV(employees: List<Employee>, schedules: List<EmployeeSche
         return "8"
     }
 
-    fun formatExcelTextCell(text: String?): String {
-        if (text.isNullOrBlank()) return ""
-        val clean = text.trim()
-        if (Regex("^\\d{1,2}-\\d{1,2}").containsMatchIn(clean) || clean.contains("-")) {
-            return "=\"$clean\""
-        }
-        return clean
-    }
-
     val sb = StringBuilder()
-    sb.append("Breaklist - CKSMCLARK,DATE: ").append(selectedDateStr).append("\n")
-    sb.append("ID #,NAME,SCHEDULE,TOTAL MNHR,OVERTIME,15 MIN OUT,15 MIN IN,1HR,Signature\n")
+    sb.append("<html xmlns:o=\"urn:schemas-microsoft-com:office:office\" xmlns:x=\"urn:schemas-microsoft-com:office:excel\" xmlns=\"http://www.w3.org/TR/REC-html40\">")
+    sb.append("<head><meta charset=\"UTF-8\">")
+    sb.append("<!--[if gte mso 9]><xml><x:ExcelWorkbook><x:ExcelWorksheets><x:ExcelWorksheet><x:Name>Breaklist</x:Name><x:WorksheetOptions><x:DisplayGridlines/><x:FitToPage/><x:Print><x:FitWidth>1</x:FitWidth><x:FitHeight>0</x:FitHeight></x:Print></x:WorksheetOptions></x:ExcelWorksheet></x:ExcelWorksheets></x:ExcelWorkbook></xml><![endif]-->")
+    sb.append("<style>")
+    sb.append("  table { border-collapse: collapse; width: max-content; font-family: Arial, sans-serif; }")
+    sb.append("  .title-row { font-weight: 900; font-size: 14pt; color: #CC0000; text-transform: uppercase; }")
+    sb.append("  .date-row { font-weight: bold; font-size: 11pt; text-align: right; }")
+    sb.append("  .header-col { background-color: #F7D674; color: #000000; font-weight: 900; font-size: 10pt; text-align: center; border: 1px solid #000000; height: 28px; white-space: nowrap; }")
+    sb.append("  .section-bar { background-color: #F7D674; color: #000000; font-weight: 900; font-size: 11pt; text-align: center; border: 1px solid #000000; height: 24px; letter-spacing: 2px; }")
+    sb.append("  .data-id { border: 1px solid #000000; font-family: Courier New, monospace; font-weight: bold; font-size: 10pt; text-align: center; height: 24px; mso-number-format:\"\\@\"; }")
+    sb.append("  .data-name { border: 1px solid #000000; font-family: Arial; font-weight: bold; font-size: 10pt; text-align: left; padding-left: 6px; text-transform: uppercase; height: 24px; white-space: nowrap; mso-number-format:\"\\@\"; }")
+    sb.append("  .data-sched { border: 1px solid #000000; font-family: Arial; font-weight: bold; font-size: 10pt; text-align: center; color: #1565C0; height: 24px; mso-number-format:\"\\@\"; }")
+    sb.append("  .data-mnhr { border: 1px solid #000000; font-family: Arial; font-weight: bold; font-size: 10pt; text-align: center; height: 24px; mso-number-format:\"\\@\"; }")
+    sb.append("  .data-blank { border: 1px solid #000000; height: 24px; mso-number-format:\"\\@\"; }")
+    sb.append("  .quote-cell { font-family: Arial; font-weight: bold; font-style: italic; font-size: 11pt; color: #1565C0; text-align: center; padding-top: 12px; }")
+    sb.append("</style></head><body>")
 
-    fun appendEmpRow(emp: Employee) {
+    sb.append("<table border=\"1\" style=\"border-collapse: collapse; width: 100%;\">")
+    
+    // Title row
+    sb.append("<tr>")
+    sb.append("<td colspan=\"5\" class=\"title-row\">Breaklist - CKSMCLARK</td>")
+    sb.append("<td colspan=\"4\" class=\"date-row\">DATE: ").append(selectedDateStr).append("</td>")
+    sb.append("</tr>")
+
+    // Column Headers
+    sb.append("<tr>")
+    sb.append("<th rowspan=\"2\" class=\"header-col\" style=\"width: 100px;\">ID #</th>")
+    sb.append("<th rowspan=\"2\" class=\"header-col\" style=\"width: 260px;\">NAME</th>")
+    sb.append("<th rowspan=\"2\" class=\"header-col\" style=\"width: 110px;\">SCHEDULE</th>")
+    sb.append("<th rowspan=\"2\" class=\"header-col\" style=\"width: 90px;\">TOTAL MNHR</th>")
+    sb.append("<th rowspan=\"2\" class=\"header-col\" style=\"width: 90px;\">OVERTIME</th>")
+    sb.append("<th colspan=\"3\" class=\"header-col\">BREAK</th>")
+    sb.append("<th rowspan=\"2\" class=\"header-col\" style=\"width: 110px;\">Signature</th>")
+    sb.append("</tr>")
+    sb.append("<tr>")
+    sb.append("<th class=\"header-col\" style=\"width: 80px;\">15 MIN OUT</th>")
+    sb.append("<th class=\"header-col\" style=\"width: 80px;\">15 MIN IN</th>")
+    sb.append("<th class=\"header-col\" style=\"width: 60px;\">1HR</th>")
+    sb.append("</tr>")
+
+    fun appendRow(emp: Employee) {
         val empNo = emp.employeeNo ?: emp.id
         val fullName = "${emp.firstName ?: ""} ${emp.middleName ?: ""} ${emp.lastName ?: ""}".replace("\\s+".toRegex(), " ").trim().uppercase()
         val s = schedules.find { it.employeeId == empNo && it.date == selectedDateStr }
         val schedText = s?.scheduleText ?: s?.tag ?: ""
-        val excelSchedText = formatExcelTextCell(schedText)
         val mnhr = calculateManHours(schedText)
-        sb.append("\"").append(empNo).append("\",\"").append(fullName).append("\",").append(if (excelSchedText.startsWith("=")) excelSchedText else "\"$excelSchedText\"").append(",\"").append(mnhr).append("\",,,,\n")
+
+        sb.append("<tr>")
+        sb.append("<td class=\"data-id\">").append(empNo).append("</td>")
+        sb.append("<td class=\"data-name\">").append(fullName).append("</td>")
+        sb.append("<td class=\"data-sched\">").append(schedText).append("</td>")
+        sb.append("<td class=\"data-mnhr\">").append(mnhr).append("</td>")
+        sb.append("<td class=\"data-blank\"></td>")
+        sb.append("<td class=\"data-blank\"></td>")
+        sb.append("<td class=\"data-blank\"></td>")
+        sb.append("<td class=\"data-blank\"></td>")
+        sb.append("<td class=\"data-blank\"></td>")
+        sb.append("</tr>")
     }
 
-    mgmtList.forEach { appendEmpRow(it) }
-    sb.append("SC,,,,,,,,\n")
-    scList.forEach { appendEmpRow(it) }
-    sb.append("FUSION,,,,,,,,\n")
-    fusionList.forEach { appendEmpRow(it) }
-    sb.append("TOTAL MNHRS,,,,,,,,\n")
-    sb.append("\"\"\"We are not just a TEAM, we are FAMILY.\"\"\",,,,,,,,\n")
+    mgmtList.forEach { appendRow(it) }
+    sb.append("<tr><td colspan=\"9\" class=\"section-bar\">SC</td></tr>")
+    scList.forEach { appendRow(it) }
+    sb.append("<tr><td colspan=\"9\" class=\"section-bar\">FUSION</td></tr>")
+    fusionList.forEach { appendRow(it) }
+
+    sb.append("<tr>")
+    sb.append("<td colspan=\"3\" class=\"data-name\" style=\"font-weight: 900;\">TOTAL MNHRS</td>")
+    sb.append("<td class=\"data-mnhr\"></td>")
+    sb.append("<td colspan=\"5\" class=\"data-blank\"></td>")
+    sb.append("</tr>")
+
+    sb.append("</table>")
+    sb.append("<div class=\"quote-cell\">\"We are not just a TEAM, we are FAMILY.\"</div>")
+    sb.append("</body></html>")
 
     return sb.toString()
 }

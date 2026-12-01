@@ -1861,11 +1861,16 @@ class AttendanceViewModel(
                 val html = StringBuilder()
 
                 html.append("<html xmlns:o=\"urn:schemas-microsoft-com:office:office\" xmlns:x=\"urn:schemas-microsoft-com:office:excel\" xmlns=\"http://www.w3.org/TR/REC-html40\">")
-                html.append("<head><meta charset=\"utf-8\"><!--[if gte mso 9]><xml><x:ExcelWorkbook><x:ExcelWorksheets><x:ExcelWorksheet><x:Name>Masterlist</x:Name><x:WorksheetOptions><x:DisplayGridlines/></x:WorksheetOptions></x:ExcelWorksheet></x:ExcelWorksheets></x:ExcelWorkbook></xml><![endif]--></head>")
-                html.append("<body><table border=\"1\">")
+                html.append("<head><meta charset=\"utf-8\"><!--[if gte mso 9]><xml><x:ExcelWorkbook><x:ExcelWorksheets><x:ExcelWorksheet><x:Name>Masterlist</x:Name><x:WorksheetOptions><x:DisplayGridlines/><x:FitToPage/><x:Print><x:FitWidth>1</x:FitWidth><x:FitHeight>0</x:FitHeight></x:Print></x:WorksheetOptions></x:ExcelWorksheet></x:ExcelWorksheets></x:ExcelWorkbook></xml><![endif]-->")
+                html.append("<style>")
+                html.append("  table { border-collapse: collapse; width: max-content; font-family: Arial, sans-serif; }")
+                html.append("  th { background-color: #0b0f19; color: #22d3ee; font-weight: bold; padding: 8px 12px; white-space: nowrap; height: 28px; text-align: center; border: 1px solid #334155; }")
+                html.append("  td { padding: 6px 12px; white-space: nowrap; height: 24px; vertical-align: middle; border: 1px solid #cbd5e1; mso-number-format: \"\\@\"; }")
+                html.append("</style></head><body>")
+                html.append("<table border=\"1\">")
 
                 // Header Row
-                html.append("<tr style=\"background-color:#0b0f19; color:#22d3ee; font-weight:bold;\">")
+                html.append("<tr>")
                 html.append("<th>Employee ID</th>")
                 html.append("<th>First Name</th>")
                 html.append("<th>Middle Name</th>")
