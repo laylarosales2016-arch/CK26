@@ -10634,6 +10634,15 @@ fun generateBreaklistCSV(employees: List<Employee>, schedules: List<EmployeeSche
         return "8"
     }
 
+    fun formatExcelTextCell(text: String?): String {
+        if (text.isNullOrBlank()) return ""
+        val clean = text.trim()
+        if (Regex("^\\d{1,2}-\\d{1,2}").containsMatchIn(clean) || clean.contains("-")) {
+            return "=\"$clean\""
+        }
+        return clean
+    }
+
     val sb = StringBuilder()
     sb.append("Breaklist - CKSMCLARK,DATE: ").append(selectedDateStr).append("\n")
     sb.append("ID #,NAME,SCHEDULE,TOTAL MNHR,OVERTIME,15 MIN OUT,15 MIN IN,1HR,Signature\n")
@@ -10643,8 +10652,9 @@ fun generateBreaklistCSV(employees: List<Employee>, schedules: List<EmployeeSche
         val fullName = "${emp.firstName ?: ""} ${emp.middleName ?: ""} ${emp.lastName ?: ""}".replace("\\s+".toRegex(), " ").trim().uppercase()
         val s = schedules.find { it.employeeId == empNo && it.date == selectedDateStr }
         val schedText = s?.scheduleText ?: s?.tag ?: ""
+        val excelSchedText = formatExcelTextCell(schedText)
         val mnhr = calculateManHours(schedText)
-        sb.append("\"").append(empNo).append("\",\"").append(fullName).append("\",\"").append(schedText).append("\",\"").append(mnhr).append("\",,,,\n")
+        sb.append("\"").append(empNo).append("\",\"").append(fullName).append("\",").append(if (excelSchedText.startsWith("=")) excelSchedText else "\"$excelSchedText\"").append(",\"").append(mnhr).append("\",,,,\n")
     }
 
     mgmtList.forEach { appendEmpRow(it) }
