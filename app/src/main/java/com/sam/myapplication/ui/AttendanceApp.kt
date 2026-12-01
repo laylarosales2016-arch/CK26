@@ -10886,7 +10886,7 @@ fun generateBreaklistHtmlXls(
         totalMnhrSum += mnhrVal
         totalOtSum += otVal
 
-        val sigCell = if (!emp.signatureUri.isNullOrBlank()) {
+        val sigCell = if (!emp.signatureUri.isNullOrBlank() && h.mnhr.isNotBlank() && h.mnhr != "0") {
             "<img src=\"${emp.signatureUri}\" style=\"max-height:22px; max-width:90px;\">"
         } else ""
 

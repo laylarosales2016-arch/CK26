@@ -963,12 +963,25 @@ fun parseScannedScheduleImageVisionTextRows(
 
     rawElements.forEach { element ->
         val matchingRow = rows.find { row ->
-            row.isNotEmpty() && kotlin.math.abs(row.first().y - element.y) < 28
+            row.isNotEmpty() && kotlin.math.abs(row.first().y - element.y) < 26
         }
         if (matchingRow != null) {
             matchingRow.add(element)
         } else {
             rows.add(mutableListOf(element))
+        }
+    }
+
+    // Detect Day Headers (MONDAY, TUESDAY, WEDNESDAY, etc.)
+    val dayNames = listOf("MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY", "SUNDAY")
+    val detectedDayCols = mutableMapOf<Int, Int>() // dayIdx -> X coordinate
+
+    rawElements.forEach { elem ->
+        val textUpper = elem.text.uppercase().trim()
+        dayNames.forEachIndexed { idx, dayName ->
+            if (textUpper.contains(dayName)) {
+                detectedDayCols[idx] = elem.x
+            }
         }
     }
 
@@ -985,7 +998,6 @@ fun parseScannedScheduleImageVisionTextRows(
     val minShiftX = allShiftElements.minOf { it.x }
     val maxShiftX = allShiftElements.maxOf { it.x }
     val shiftAreaWidth = (maxShiftX - minShiftX).coerceAtLeast(1)
-    val columnWidth = shiftAreaWidth / 6.0
 
     rows.forEach { rowElements ->
         rowElements.sortBy { it.x }
@@ -1001,9 +1013,9 @@ fun parseScannedScheduleImageVisionTextRows(
                 rowElements.firstOrNull()?.text ?: "Unknown"
             }
 
-            // Clean up non-name headers (SO, ASSEMBLER, FRYMAN, NOODLES, BACKUP, REGULARS, etc.)
+            // Clean non-name position headers
             val cleanScannedName = rawScannedName
-                .replace(Regex("(?i)\\b(SO|ASSEMBLER|DISPATCH|FRYMAN|NOODLES|BACKUP|REGULARS|CREW|SC)\\b"), "")
+                .replace(Regex("(?i)\\b(SO|ASSEMBLER|DISPATCH|FRYMAN|NOODLES|BACKUP|REGULARS|CREW|SC|KITCHEN|UNIT)\\b"), "")
                 .replace(Regex("[^a-zA-Z\\s]"), "")
                 .replace("\\s+".toRegex(), " ")
                 .trim()
@@ -1018,6 +1030,7 @@ fun parseScannedScheduleImageVisionTextRows(
             }
 
             if (matchedEmp == null) {
+                // Exact/Alias Match dictionary
                 matchedEmp = activeEmps.find { emp ->
                     val firstName = (emp.firstName ?: "").lowercase().trim()
                     val lastName = (emp.lastName ?: "").lowercase().trim()
@@ -1025,21 +1038,34 @@ fun parseScannedScheduleImageVisionTextRows(
 
                     (firstName.length >= 3 && aliasKey.contains(firstName)) ||
                     (lastName.length >= 3 && aliasKey.contains(lastName)) ||
-                    (fullName.length >= 3 && aliasKey.contains(fullName))
+                    (fullName.length >= 3 && aliasKey.contains(fullName)) ||
+                    (aliasKey.contains("arwin") && firstName.contains("arwin")) ||
+                    (aliasKey.contains("angie") && firstName.contains("angelica")) ||
+                    (aliasKey.contains("jep") && (firstName.contains("mirwin") || firstName.contains("jep"))) ||
+                    (aliasKey.contains("clarence") && (firstName.contains("john") || firstName.contains("clarence"))) ||
+                    (aliasKey.contains("kevin") && (firstName.contains("mark") || firstName.contains("kevin")))
                 }
             }
 
             val shiftsMap = mutableMapOf<Int, String>()
             rowShiftElements.forEach { elem ->
-                var dayIdx = kotlin.math.round((elem.x - minShiftX) / columnWidth).toInt()
-                dayIdx = dayIdx.coerceIn(0, 6)
+                var dayIdx = 0
+
+                if (detectedDayCols.isNotEmpty()) {
+                    // Match to closest detected day column X
+                    dayIdx = detectedDayCols.minByOrNull { kotlin.math.abs(it.value - elem.x) }?.key ?: 0
+                } else {
+                    val numCols = if (detectedDayCols.isNotEmpty()) detectedDayCols.size else 6
+                    val colWidth = shiftAreaWidth / numCols.toDouble()
+                    dayIdx = kotlin.math.round((elem.x - minShiftX) / colWidth).toInt().coerceIn(0, 6)
+                }
 
                 var cleanShift = elem.text.trim().uppercase()
                     .replace(Regex("\\s*AM", RegexOption.IGNORE_CASE), "")
                     .replace(Regex("\\s*PM", RegexOption.IGNORE_CASE), "")
                     .replace(Regex("\\s*[-\\u2013\\u2014]\\s*"), "-")
 
-                // Extract core shift code, stripping station/notes like / DISPATCH, STOCKS, RTF, DJ, etc.
+                // Extract core shift pattern
                 val shiftMatch = Regex("(\\d{1,2}-\\d{1,2})|(\\bRD\\b|\\bRRD\\b|\\bSICK\\b|\\bVL\\b|\\bSL\\b|\\bNS\\b|\\bOFF\\b)", RegexOption.IGNORE_CASE).find(cleanShift)
                 if (shiftMatch != null) {
                     cleanShift = shiftMatch.value.uppercase()
