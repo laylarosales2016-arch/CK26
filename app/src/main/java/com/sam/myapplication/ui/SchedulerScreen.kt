@@ -6,6 +6,7 @@ import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.*
@@ -81,7 +82,7 @@ fun SchedulerScreen(
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
 
-    var scannedItems by remember { mutableStateOf<List<ScannedScheduleItem>>(emptyList()) }
+    var scannedRowsState by remember { mutableStateOf<List<ScannedEmployeeRow>>(emptyList()) }
     var showScanPreviewDialog by remember { mutableStateOf(false) }
     var isScanningPhoto by remember { mutableStateOf(false) }
 
@@ -92,7 +93,7 @@ fun SchedulerScreen(
             isScanningPhoto = true
             scope.launch(Dispatchers.IO) {
                 try {
-                    val accumulatedItems = mutableListOf<ScannedScheduleItem>()
+                    val accumulatedRows = mutableListOf<ScannedEmployeeRow>()
                     val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
 
                     uris.forEach { uri ->
@@ -102,16 +103,15 @@ fun SchedulerScreen(
                                 .addOnSuccessListener { vt -> cont.resume(vt) }
                                 .addOnFailureListener { e -> cont.resumeWithException(e) }
                         }
-                        val extracted = parseScannedScheduleImageVisionText(visionText, allEmployees, weekDates)
-                        accumulatedItems.addAll(extracted)
+                        val extractedRows = parseScannedScheduleImageVisionTextRows(visionText, allEmployees)
+                        accumulatedRows.addAll(extractedRows)
                     }
 
-                    val distinctItems = accumulatedItems.distinctBy { "${it.employeeId}_${it.date}" }
-                    scannedItems = distinctItems
+                    scannedRowsState = accumulatedRows
                     isScanningPhoto = false
 
                     withContext(Dispatchers.Main) {
-                        if (distinctItems.isNotEmpty()) {
+                        if (accumulatedRows.isNotEmpty()) {
                             showScanPreviewDialog = true
                         } else {
                             scope.launch { snackbarHostState.showSnackbar("No employee shifts detected in photo(s).") }
@@ -585,19 +585,15 @@ fun SchedulerScreen(
 
     if (showScanPreviewDialog) {
         ScanScheduleDialog(
-            items = scannedItems,
-            onConfirm = { items ->
-                items.forEach { item ->
-                    viewModel.saveSchedule(
-                        EmployeeSchedule(
-                            employeeId = item.employeeId,
-                            date = item.date,
-                            scheduleText = item.shiftText
-                        )
-                    )
+            scannedRows = scannedRowsState,
+            allEmployees = allEmployees,
+            weekDates = weekDates,
+            onConfirm = { schedulesToSave ->
+                schedulesToSave.forEach { sched ->
+                    viewModel.saveSchedule(sched)
                 }
                 showScanPreviewDialog = false
-                scope.launch { snackbarHostState.showSnackbar("✅ Successfully imported ${items.size} scanned shifts!") }
+                scope.launch { snackbarHostState.showSnackbar("✅ Successfully imported ${schedulesToSave.size} scanned shift(s)!") }
             },
             onDismiss = { showScanPreviewDialog = false }
         )
@@ -923,87 +919,22 @@ fun parseScannedScheduleImageText(
     return items
 }
 
-@Composable
-fun ScanScheduleDialog(
-    items: List<ScannedScheduleItem>,
-    onConfirm: (List<ScannedScheduleItem>) -> Unit,
-    onDismiss: () -> Unit
-) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = {
-            Column {
-                Text("Scan & Import Schedule", fontWeight = FontWeight.Bold)
-                Text("Extracted ${items.size} shift(s) from photo", fontSize = 11.sp, color = MaterialTheme.colorScheme.primary)
-            }
-        },
-        text = {
-            LazyColumn(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(max = 350.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                items(items) { item ->
-                    Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(10.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column {
-                                Text(item.employeeName, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                                Text("${item.date} (${item.dayName})", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
-                            Surface(
-                                color = MaterialTheme.colorScheme.primaryContainer,
-                                shape = RoundedCornerShape(8.dp)
-                            ) {
-                                Text(
-                                    text = item.shiftText,
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                                    fontWeight = FontWeight.ExtraBold,
-                                    fontSize = 11.sp,
-                                    color = MaterialTheme.colorScheme.onPrimaryContainer
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-        },
-        confirmButton = {
-            Button(onClick = { onConfirm(items) }) {
-                Text("Import & Apply Shifts")
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Cancel")
-            }
-        }
-    )
-}
-
 data class OcrTextElement(
     val text: String,
     val x: Int,
     val y: Int
 )
 
-fun parseScannedScheduleImageVisionText(
-    visionText: com.google.mlkit.vision.text.Text,
-    allEmployees: List<Employee>,
-    weekDates: List<LocalDate>
-): List<ScannedScheduleItem> {
-    val dayNames = listOf("MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY", "SUNDAY")
-    val items = mutableListOf<ScannedScheduleItem>()
+data class ScannedEmployeeRow(
+    val scannedNameText: String,
+    val selectedEmployee: Employee?,
+    val shiftsByDay: Map<Int, String>
+)
 
+fun parseScannedScheduleImageVisionTextRows(
+    visionText: com.google.mlkit.vision.text.Text,
+    allEmployees: List<Employee>
+): List<ScannedEmployeeRow> {
     val rawElements = mutableListOf<OcrTextElement>()
     visionText.textBlocks.forEach { block ->
         block.lines.forEach { line ->
@@ -1022,16 +953,14 @@ fun parseScannedScheduleImageVisionText(
         }
     }
 
-    if (rawElements.isEmpty()) {
-        return parseScannedScheduleImageText(visionText.text, allEmployees, weekDates)
-    }
+    if (rawElements.isEmpty()) return emptyList()
 
     val rows = mutableListOf<MutableList<OcrTextElement>>()
     rawElements.sortBy { it.y }
 
     rawElements.forEach { element ->
         val matchingRow = rows.find { row ->
-            row.isNotEmpty() && kotlin.math.abs(row.first().y - element.y) < 30
+            row.isNotEmpty() && kotlin.math.abs(row.first().y - element.y) < 28
         }
         if (matchingRow != null) {
             matchingRow.add(element)
@@ -1041,54 +970,232 @@ fun parseScannedScheduleImageVisionText(
     }
 
     val activeEmps = allEmployees.filter { it.position != "Excrew" }
+    val resultRows = mutableListOf<ScannedEmployeeRow>()
+
+    val allShiftElements = rawElements.filter { elem ->
+        Regex("(\\d{1,2}\\s*(?:AM|PM)?\\s*[-\\u2013\\u2014]\\s*\\d{1,2}\\s*(?:AM|PM)?)|(\\bRD\\b|\\bRRD\\b|\\bSICK\\b|\\bNS\\b)", RegexOption.IGNORE_CASE)
+            .containsMatchIn(elem.text)
+    }
+
+    if (allShiftElements.isEmpty()) return emptyList()
+
+    val minShiftX = allShiftElements.minOf { it.x }
+    val maxShiftX = allShiftElements.maxOf { it.x }
+    val shiftAreaWidth = (maxShiftX - minShiftX).coerceAtLeast(1)
+    val columnWidth = shiftAreaWidth / 6.0
 
     rows.forEach { rowElements ->
         rowElements.sortBy { it.x }
-        val rowCombinedText = rowElements.joinToString(" ") { it.text }
 
-        val matchedEmp = activeEmps.find { emp ->
-            val firstName = (emp.firstName ?: "").lowercase().trim()
-            val lastName = (emp.lastName ?: "").lowercase().trim()
-            val fullName = "$firstName $lastName".trim()
-            val lineLow = rowCombinedText.lowercase()
-
-            (firstName.length >= 3 && lineLow.contains(firstName)) ||
-            (lastName.length >= 3 && lineLow.contains(lastName)) ||
-            (fullName.length >= 4 && lineLow.contains(fullName))
+        val rowShiftElements = rowElements.filter { elem ->
+            Regex("(\\d{1,2}\\s*(?:AM|PM)?\\s*[-\\u2013\\u2014]\\s*\\d{1,2}\\s*(?:AM|PM)?)|(\\bRD\\b|\\bRRD\\b|\\bSICK\\b|\\bNS\\b)", RegexOption.IGNORE_CASE)
+                .containsMatchIn(elem.text)
         }
 
-        if (matchedEmp != null) {
-            val empNo = matchedEmp.employeeNo ?: matchedEmp.id
+        if (rowShiftElements.isNotEmpty()) {
+            val nameElements = rowElements.filter { it.x < rowShiftElements.first().x }
+            val scannedName = nameElements.joinToString(" ") { it.text }.ifBlank {
+                rowElements.firstOrNull()?.text ?: "Unknown"
+            }
 
-            val shiftMatches = Regex("(\\d{1,2}\\s*(?:AM|PM)?\\s*[-\\u2013\\u2014]\\s*\\d{1,2}\\s*(?:AM|PM)?)|(\\bRD\\b|\\bRRD\\b|\\bSICK\\b|\\bNS\\b)", RegexOption.IGNORE_CASE)
-                .findAll(rowCombinedText)
-                .map { it.value }
-                .toList()
+            val matchedEmp = activeEmps.find { emp ->
+                val firstName = (emp.firstName ?: "").lowercase().trim()
+                val lastName = (emp.lastName ?: "").lowercase().trim()
+                val fullName = "$firstName $lastName".trim()
+                val lineLow = scannedName.lowercase()
 
-            shiftMatches.forEachIndexed { dayIdx, rawShift ->
-                if (dayIdx < 7 && dayIdx < weekDates.size) {
-                    val cleanShift = rawShift.trim().uppercase()
-                        .replace(Regex("\\s*AM", RegexOption.IGNORE_CASE), "")
-                        .replace(Regex("\\s*PM", RegexOption.IGNORE_CASE), "")
-                        .replace(Regex("\\s*[-\\u2013\\u2014]\\s*"), "-")
+                (firstName.length >= 3 && lineLow.contains(firstName)) ||
+                (lastName.length >= 3 && lineLow.contains(lastName)) ||
+                (fullName.length >= 3 && lineLow.contains(fullName))
+            }
 
-                    items.add(
-                        ScannedScheduleItem(
-                            employeeId = empNo,
-                            employeeName = "${matchedEmp.firstName ?: ""} ${matchedEmp.lastName ?: ""}".trim(),
-                            date = weekDates[dayIdx].toString(),
-                            dayName = dayNames[dayIdx],
-                            shiftText = cleanShift
-                        )
-                    )
+            val shiftsMap = mutableMapOf<Int, String>()
+            rowShiftElements.forEach { elem ->
+                var dayIdx = kotlin.math.round((elem.x - minShiftX) / columnWidth).toInt()
+                dayIdx = dayIdx.coerceIn(0, 6)
+
+                var cleanShift = elem.text.trim().uppercase()
+                    .replace(Regex("\\s*AM", RegexOption.IGNORE_CASE), "")
+                    .replace(Regex("\\s*PM", RegexOption.IGNORE_CASE), "")
+                    .replace(Regex("\\s*[-\\u2013\\u2014]\\s*"), "-")
+
+                val shiftMatch = Regex("(\\d{1,2}-\\d{1,2})|(\\bRD\\b|\\bRRD\\b|\\bSICK\\b|\\bNS\\b)").find(cleanShift)
+                if (shiftMatch != null) {
+                    cleanShift = shiftMatch.value
+                }
+
+                shiftsMap[dayIdx] = cleanShift
+            }
+
+            resultRows.add(
+                ScannedEmployeeRow(
+                    scannedNameText = scannedName,
+                    selectedEmployee = matchedEmp,
+                    shiftsByDay = shiftsMap
+                )
+            )
+        }
+    }
+
+    return resultRows
+}
+
+@Composable
+fun ScanScheduleDialog(
+    scannedRows: List<ScannedEmployeeRow>,
+    allEmployees: List<Employee>,
+    weekDates: List<LocalDate>,
+    onConfirm: (List<EmployeeSchedule>) -> Unit,
+    onDismiss: () -> Unit
+) {
+    var rowsState by remember { mutableStateOf(scannedRows) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Column {
+                Text("Scan & Import Schedule", fontWeight = FontWeight.Bold)
+                Text("Extracted ${rowsState.size} personnel schedule(s)", fontSize = 11.sp, color = MaterialTheme.colorScheme.primary)
+            }
+        },
+        text = {
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 400.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                itemsIndexed(rowsState) { rowIndex, row ->
+                    var expandedEmpDropdown by remember { mutableStateOf(false) }
+
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+                    ) {
+                        Column(modifier = Modifier.padding(10.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = "Scanned: \"${row.scannedNameText}\"",
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+
+                                Box {
+                                    OutlinedButton(
+                                        onClick = { expandedEmpDropdown = true },
+                                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
+                                    ) {
+                                        Text(
+                                            text = row.selectedEmployee?.firstName?.let { "${it} ${row.selectedEmployee.lastName ?: ""}".trim() } ?: "⚠️ Assign Person...",
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = if (row.selectedEmployee != null) MaterialTheme.colorScheme.primary else Color.Red
+                                        )
+                                        Icon(Icons.Default.ArrowDropDown, null, modifier = Modifier.size(16.dp))
+                                    }
+
+                                    DropdownMenu(
+                                        expanded = expandedEmpDropdown,
+                                        onDismissRequest = { expandedEmpDropdown = false },
+                                        modifier = Modifier.heightIn(max = 250.dp)
+                                    ) {
+                                        DropdownMenuItem(
+                                            text = { Text("-- Ignore Row --", color = Color.Gray) },
+                                            onClick = {
+                                                rowsState = rowsState.toMutableList().apply {
+                                                    this[rowIndex] = row.copy(selectedEmployee = null)
+                                                }
+                                                expandedEmpDropdown = false
+                                            }
+                                        )
+                                        allEmployees.filter { it.position != "Excrew" }.sortedBy { it.firstName }.forEach { emp ->
+                                            DropdownMenuItem(
+                                                text = { Text("${emp.firstName} ${emp.lastName ?: ""} (${emp.position ?: "Crew"})", fontSize = 12.sp) },
+                                                onClick = {
+                                                    rowsState = rowsState.toMutableList().apply {
+                                                        this[rowIndex] = row.copy(selectedEmployee = emp)
+                                                    }
+                                                    expandedEmpDropdown = false
+                                                }
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+
+                            Spacer(Modifier.height(6.dp))
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                val dayNames = listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
+                                (0..6).forEach { dayIdx ->
+                                    val shift = row.shiftsByDay[dayIdx] ?: ""
+                                    Surface(
+                                        modifier = Modifier.weight(1f),
+                                        color = if (shift.isNotBlank()) MaterialTheme.colorScheme.primaryContainer else Color.LightGray.copy(alpha = 0.3f),
+                                        shape = RoundedCornerShape(4.dp)
+                                    ) {
+                                        Column(
+                                            modifier = Modifier.padding(vertical = 4.dp),
+                                            horizontalAlignment = Alignment.CenterHorizontally
+                                        ) {
+                                            Text(dayNames[dayIdx], fontSize = 7.5.sp, fontWeight = FontWeight.Bold)
+                                            Text(
+                                                text = if (shift.isNotBlank()) shift else "—",
+                                                fontSize = 8.5.sp,
+                                                fontWeight = FontWeight.ExtraBold,
+                                                color = if (shift.isNotBlank()) MaterialTheme.colorScheme.onPrimaryContainer else Color.Gray
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
             }
+        },
+        confirmButton = {
+            Button(
+                onClick = {
+                    val finalSchedules = mutableListOf<EmployeeSchedule>()
+                    rowsState.forEach { row ->
+                        val targetEmp = row.selectedEmployee
+                        if (targetEmp != null) {
+                            val empNo = targetEmp.employeeNo ?: targetEmp.id
+                            row.shiftsByDay.forEach { (dayIdx, shiftText) ->
+                                if (dayIdx in weekDates.indices && shiftText.isNotBlank()) {
+                                    finalSchedules.add(
+                                        EmployeeSchedule(
+                                            employeeId = empNo,
+                                            date = weekDates[dayIdx].toString(),
+                                            scheduleText = shiftText,
+                                            employeeName = targetEmp.firstName
+                                        )
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    onConfirm(finalSchedules)
+                }
+            ) {
+                Text("Import & Apply Shifts")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Cancel")
+            }
         }
-    }
-
-    if (items.isEmpty()) {
-        return parseScannedScheduleImageText(visionText.text, allEmployees, weekDates)
-    }
-
-    return items
+    )
 }

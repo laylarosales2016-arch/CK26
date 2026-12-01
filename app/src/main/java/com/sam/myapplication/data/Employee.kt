@@ -80,7 +80,8 @@ data class Employee(
     @SerialName("rating4") val rating4: Int? = 0,
     @SerialName("rating5") val rating5: Int? = 0,
     @SerialName("appraisal_month") val appraisalMonth: String? = "",
-    @SerialName("appraisal_qtr") val appraisalQtr: Int? = null
+    @SerialName("appraisal_qtr") val appraisalQtr: Int? = null,
+    @SerialName("signature_uri") val signatureUri: String? = null
 )
 
 @Serializable
