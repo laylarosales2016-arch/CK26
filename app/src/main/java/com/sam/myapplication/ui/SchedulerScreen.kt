@@ -25,7 +25,14 @@ import androidx.compose.ui.unit.sp
 import com.sam.myapplication.data.Employee
 import com.sam.myapplication.data.EmployeeSchedule
 import com.sam.myapplication.data.ShiftTemplate
+import com.google.mlkit.vision.common.InputImage
+import com.google.mlkit.vision.text.TextRecognition
+import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -70,6 +77,43 @@ fun SchedulerScreen(
     val syncStatus by viewModel.syncStatus.collectAsState()
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
+
+    var scannedItems by remember { mutableStateOf<List<ScannedScheduleItem>>(emptyList()) }
+    var showScanPreviewDialog by remember { mutableStateOf(false) }
+    var isScanningPhoto by remember { mutableStateOf(false) }
+
+    val scanSchedPickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.GetContent()
+    ) { uri ->
+        uri?.let {
+            isScanningPhoto = true
+            scope.launch(Dispatchers.IO) {
+                try {
+                    val inputImage = InputImage.fromFilePath(context, uri)
+                    val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
+                    recognizer.process(inputImage)
+                        .addOnSuccessListener { visionText ->
+                            val rawText = visionText.text
+                            val extracted = parseScannedScheduleImageText(rawText, allEmployees, weekDates)
+                            scannedItems = extracted
+                            isScanningPhoto = false
+                            if (extracted.isNotEmpty()) {
+                                showScanPreviewDialog = true
+                            } else {
+                                scope.launch { snackbarHostState.showSnackbar("No employee shifts detected in photo.") }
+                            }
+                        }
+                        .addOnFailureListener { e: Exception ->
+                            isScanningPhoto = false
+                            scope.launch { snackbarHostState.showSnackbar("Scan error: ${e.message}") }
+                        }
+                } catch (e: Exception) {
+                    isScanningPhoto = false
+                    scope.launch { snackbarHostState.showSnackbar("Failed to process image: ${e.message}") }
+                }
+            }
+        }
+    }
 
     val excelLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("application/vnd.ms-excel"),
@@ -149,6 +193,7 @@ fun SchedulerScreen(
                             DropdownMenuItem(text = { Text("Upload to Supabase") }, onClick = { viewModel.uploadSchedulerData(); showMenu = false }, leadingIcon = { Icon(Icons.Default.Upload, null) })
                             DropdownMenuItem(text = { Text("Download from Supabase") }, onClick = { viewModel.downloadSchedulerData(); showMenu = false }, leadingIcon = { Icon(Icons.Default.Download, null) })
                             DropdownMenuItem(text = { Text("Save to Excel") }, onClick = { excelLauncher.launch("Chowking_Schedule_${startOfWeek.toString()}.xls"); showMenu = false }, leadingIcon = { Icon(Icons.Default.TableChart, null) })
+                            DropdownMenuItem(text = { Text("Scan Schedule Photo", fontWeight = FontWeight.Bold) }, onClick = { scanSchedPickerLauncher.launch("image/*"); showMenu = false }, leadingIcon = { Icon(Icons.Default.CameraAlt, null, tint = MaterialTheme.colorScheme.primary) })
                             HorizontalDivider()
                             DropdownMenuItem(text = { Text("Manage Shifts") }, onClick = { showShiftTemplateManager = true; showMenu = false }, leadingIcon = { Icon(Icons.Default.Settings, null) })
                             DropdownMenuItem(text = { Text("Manage Hidden") }, onClick = { showHiddenEmployeesDialog = true; showMenu = false }, leadingIcon = { Icon(Icons.Default.Visibility, null) })
@@ -505,6 +550,26 @@ fun SchedulerScreen(
     if (positionToColor != null) {
         AlertDialog(onDismissRequest = { positionToColor = null }, title = { Text("Color Settings") }, text = { Text("Modify colors for ${positionToColor}") }, confirmButton = { TextButton(onClick = { positionToColor = null }) { Text("Close") } })
     }
+
+    if (showScanPreviewDialog) {
+        ScanScheduleDialog(
+            items = scannedItems,
+            onConfirm = { items ->
+                items.forEach { item ->
+                    viewModel.saveSchedule(
+                        EmployeeSchedule(
+                            employeeId = item.employeeId,
+                            date = item.date,
+                            scheduleText = item.shiftText
+                        )
+                    )
+                }
+                showScanPreviewDialog = false
+                scope.launch { snackbarHostState.showSnackbar("✅ Successfully imported ${items.size} scanned shifts!") }
+            },
+            onDismiss = { showScanPreviewDialog = false }
+        )
+    }
 }
 
 @Composable
@@ -762,4 +827,132 @@ fun ShiftTemplateManagerDialog(templates: List<ShiftTemplate>, onSave: (ShiftTem
             FlowRow(modifier = Modifier.padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) { sortedTemplates.forEach { template -> InputChip(selected = false, onClick = { }, label = { Text(template.timeRange) }, trailingIcon = { IconButton(onClick = { onDelete(template) }, modifier = Modifier.size(18.dp)) { Icon(Icons.Default.Close, null) } }) } }
         }
     }, confirmButton = { TextButton(onClick = onDismiss) { Text("Done") } })
+}
+
+data class ScannedScheduleItem(
+    val employeeId: String,
+    val employeeName: String,
+    val date: String,
+    val dayName: String,
+    val shiftText: String
+)
+
+fun parseScannedScheduleImageText(
+    ocrText: String,
+    allEmployees: List<Employee>,
+    weekDates: List<LocalDate>
+): List<ScannedScheduleItem> {
+    val lines = ocrText.split("\n").map { it.trim() }.filter { it.isNotBlank() }
+    val dayNames = listOf("MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY", "SUNDAY")
+    val items = mutableListOf<ScannedScheduleItem>()
+
+    allEmployees.filter { it.position != "Excrew" }.forEach { emp ->
+        val firstName = (emp.firstName ?: "").lowercase()
+        val lastName = (emp.lastName ?: "").lowercase()
+        val fullName = "$firstName $lastName".trim()
+        val empNo = emp.employeeNo ?: emp.id
+
+        lines.forEach { line ->
+            val lineLow = line.lowercase()
+            val isNameMatched = (firstName.length >= 3 && lineLow.contains(firstName)) ||
+                                  (lastName.length >= 3 && lineLow.contains(lastName)) ||
+                                  (fullName.length >= 4 && lineLow.contains(fullName))
+
+            if (isNameMatched) {
+                val shiftMatches = Regex("(\\d{1,2}\\s*(?:AM|PM)?\\s*[-\\u2013\\u2014]\\s*\\d{1,2}\\s*(?:AM|PM)?)|(\\bRD\\b|\\bRRD\\b|\\bSICK\\b|\\bNS\\b)", RegexOption.IGNORE_CASE)
+                    .findAll(line)
+                    .map { it.value }
+                    .toList()
+
+                if (shiftMatches.isNotEmpty()) {
+                    shiftMatches.forEachIndexed { dayIdx, rawShift ->
+                        if (dayIdx < 7 && dayIdx < weekDates.size) {
+                            val cleanShift = rawShift.trim().uppercase()
+                                .replace(Regex("\\s*AM", RegexOption.IGNORE_CASE), "")
+                                .replace(Regex("\\s*PM", RegexOption.IGNORE_CASE), "")
+                                .replace(Regex("\\s*[-\\u2013\\u2014]\\s*"), "-")
+
+                            items.add(
+                                ScannedScheduleItem(
+                                    employeeId = empNo,
+                                    employeeName = "${emp.firstName ?: ""} ${emp.lastName ?: ""}".trim(),
+                                    date = weekDates[dayIdx].toString(),
+                                    dayName = dayNames[dayIdx],
+                                    shiftText = cleanShift
+                                )
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+    return items
+}
+
+@Composable
+fun ScanScheduleDialog(
+    items: List<ScannedScheduleItem>,
+    onConfirm: (List<ScannedScheduleItem>) -> Unit,
+    onDismiss: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Column {
+                Text("Scan & Import Schedule", fontWeight = FontWeight.Bold)
+                Text("Extracted ${items.size} shift(s) from photo", fontSize = 11.sp, color = MaterialTheme.colorScheme.primary)
+            }
+        },
+        text = {
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 350.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                items(items) { item ->
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(10.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column {
+                                Text(item.employeeName, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                                Text("${item.date} (${item.dayName})", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            Surface(
+                                color = MaterialTheme.colorScheme.primaryContainer,
+                                shape = RoundedCornerShape(8.dp)
+                            ) {
+                                Text(
+                                    text = item.shiftText,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                    fontWeight = FontWeight.ExtraBold,
+                                    fontSize = 11.sp,
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            Button(onClick = { onConfirm(items) }) {
+                Text("Import & Apply Shifts")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Cancel")
+            }
+        }
+    )
 }

@@ -86,6 +86,9 @@ dependencies {
     implementation(libs.ktor.client.auth)
     implementation(libs.ktor.client.core)
 
+    // ML Kit Text Recognition for Schedule Photo OCR
+    implementation("com.google.mlkit:text-recognition:16.0.1")
+
     // Supabase
     implementation(platform(libs.supabase.bom))
     implementation(libs.supabase.auth)
