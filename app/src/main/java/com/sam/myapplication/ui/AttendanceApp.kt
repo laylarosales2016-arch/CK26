@@ -16,6 +16,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.ui.graphics.asAndroidPath
+import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.input.pointer.pointerInput
 import com.sam.myapplication.data.CoffeeBreakRecord
 import androidx.compose.foundation.Image
@@ -1287,15 +1288,23 @@ fun EmployeeListScreen(
 
     var showBreaklistDialog by remember { mutableStateOf(false) }
     var breaklistExportDate by remember { mutableStateOf(LocalDate.now().toString()) }
+    var breaklistExportDate2 by remember { mutableStateOf(LocalDate.now().plusDays(1).toString()) }
     val breaklistLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("application/vnd.ms-excel"),
         onResult = { uri ->
             uri?.let {
-                context.contentResolver.openOutputStream(it)?.use { outputStream ->
-                    val xlsHtml = generateBreaklistHtmlXls(employees, allSchedules, breaklistExportDate)
-                    outputStream.write(xlsHtml.toByteArray(Charsets.UTF_8))
+                scope.launch(Dispatchers.IO) {
+                    val coffeeBreaks1 = viewModel.fetchCoffeeBreaksForDate(breaklistExportDate)
+                    val coffeeBreaks2 = viewModel.fetchCoffeeBreaksForDate(breaklistExportDate2)
+                    val combinedCoffeeBreaks = coffeeBreaks1 + coffeeBreaks2
+                    val xlsHtml = generateBreaklistHtmlXls(employees, allSchedules, breaklistExportDate, breaklistExportDate2, combinedCoffeeBreaks)
+                    context.contentResolver.openOutputStream(it)?.use { outputStream ->
+                        outputStream.write(xlsHtml.toByteArray(Charsets.UTF_8))
+                    }
+                    withContext(Dispatchers.Main) {
+                        snackbarHostState.showSnackbar("✅ 2-Day Breaklist exported to Excel (.xls)")
+                    }
                 }
-                scope.launch { snackbarHostState.showSnackbar("Breaklist exported to Excel (.xls)") }
             }
         }
     )
@@ -1440,9 +1449,10 @@ fun EmployeeListScreen(
             allEmployees = employees,
             allSchedules = allSchedules,
             viewModel = viewModel,
-            onExportCsv = { dateStr ->
-                breaklistExportDate = dateStr
-                breaklistLauncher.launch("Breaklist_CKSMCLARK_${dateStr}.csv")
+            onExportCsv = { d1, d2 ->
+                breaklistExportDate = d1
+                breaklistExportDate2 = d2
+                breaklistLauncher.launch("Breaklist_CKSMCLARK_${d1}_to_${d2}.xls")
             },
             onDismiss = { showBreaklistDialog = false }
         )
@@ -4287,12 +4297,13 @@ fun EmployeeDetailScreen(
                         MediaStore.Images.Media.getBitmap(localContext.contentResolver, uri)
                     }
 
-                    val sigUriStr = saveSignatureBitmapToStorage(localContext, bitmap, employeeId)
-                    val updated = employee?.copy(signatureUri = sigUriStr)
-                    if (updated != null) {
-                        viewModel.updateEmployee(localContext, updated)
-                        withContext(Dispatchers.Main) {
-                            snackbarHostState.showSnackbar("✅ Signature uploaded successfully!")
+                    viewModel.uploadSignature(employeeId, bitmap) { success ->
+                        scope.launch {
+                            if (success) {
+                                snackbarHostState.showSnackbar("✅ Signature uploaded to Supabase Storage!")
+                            } else {
+                                snackbarHostState.showSnackbar("Failed to upload signature photo")
+                            }
                         }
                     }
                 } catch (e: Exception) {
@@ -4308,17 +4319,12 @@ fun EmployeeDetailScreen(
         SignatureDrawDialog(
             onSaveSignature = { bitmap ->
                 showSignatureDrawDialog = false
-                scope.launch(Dispatchers.IO) {
-                    try {
-                        val sigUriStr = saveSignatureBitmapToStorage(localContext, bitmap, employeeId)
-                        val updated = employee.copy(signatureUri = sigUriStr)
-                        viewModel.updateEmployee(localContext, updated)
-                        withContext(Dispatchers.Main) {
-                            snackbarHostState.showSnackbar("✅ Digital signature saved!")
-                        }
-                    } catch (e: Exception) {
-                        withContext(Dispatchers.Main) {
-                            snackbarHostState.showSnackbar("Failed to save signature: ${e.message}")
+                viewModel.uploadSignature(employeeId, bitmap) { success ->
+                    scope.launch {
+                        if (success) {
+                            snackbarHostState.showSnackbar("✅ Digital signature saved to Supabase Storage!")
+                        } else {
+                            snackbarHostState.showSnackbar("Failed to save signature")
                         }
                     }
                 }
@@ -10760,6 +10766,7 @@ fun generateBreaklistHtmlXls(
     employees: List<Employee>,
     schedules: List<EmployeeSchedule>,
     selectedDateStr: String,
+    selectedDateStr2: String? = null,
     coffeeBreaks: List<CoffeeBreakRecord> = emptyList()
 ): String {
     val systemAccounts = listOf("fusion", "chowking", "admin", "nocturnal", "medal", "chowking sm clark", "admin fusion")
@@ -10814,20 +10821,94 @@ fun generateBreaklistHtmlXls(
         else (a.firstName ?: "").compareTo(b.firstName ?: "", ignoreCase = true)
     })
 
-    fun calculateManHours(schedText: String?): String {
-        if (schedText.isNullOrBlank()) return ""
-        val clean = schedText.trim().lowercase()
-        if (clean == "rd" || clean == "rrd" || clean == "sick" || clean == "off" || clean == "ns") return "0"
-        val match = Regex("(\\d+)-(\\d+)").find(clean)
-        if (match != null) {
-            val (startStr, endStr) = match.destructured
-            var start = startStr.toIntOrNull() ?: 0
-            var end = endStr.toIntOrNull() ?: 0
-            if (end <= start) end += 12
-            val hours = end - start
-            return if (hours > 0) hours.toString() else "8"
+    fun buildSingleDateTable(targetDate: String): String {
+        val tableSb = StringBuilder()
+        tableSb.append("<table border=\"1\" style=\"border-collapse: collapse; width: 100%; margin-bottom: 20px;\">")
+
+        tableSb.append("<tr>")
+        tableSb.append("<td colspan=\"5\" class=\"title-row\">Breaklist - CKSMCLARK</td>")
+        tableSb.append("<td colspan=\"4\" class=\"date-row\">DATE: ").append(targetDate).append("</td>")
+        tableSb.append("</tr>")
+
+        tableSb.append("<tr>")
+        tableSb.append("<th rowspan=\"2\" class=\"header-col\" style=\"width: 100px;\">ID #</th>")
+        tableSb.append("<th rowspan=\"2\" class=\"header-col\" style=\"width: 260px;\">NAME</th>")
+        tableSb.append("<th rowspan=\"2\" class=\"header-col\" style=\"width: 110px;\">SCHEDULE</th>")
+        tableSb.append("<th rowspan=\"2\" class=\"header-col\" style=\"width: 90px;\">TOTAL MNHR</th>")
+        tableSb.append("<th rowspan=\"2\" class=\"header-col\" style=\"width: 90px;\">OVERTIME</th>")
+        tableSb.append("<th colspan=\"3\" class=\"header-col\">BREAK</th>")
+        tableSb.append("<th rowspan=\"2\" class=\"header-col\" style=\"width: 110px;\">Signature</th>")
+        tableSb.append("</tr>")
+        tableSb.append("<tr>")
+        tableSb.append("<th class=\"header-col\" style=\"width: 80px;\">15 MIN OUT</th>")
+        tableSb.append("<th class=\"header-col\" style=\"width: 80px;\">15 MIN IN</th>")
+        tableSb.append("<th class=\"header-col\" style=\"width: 60px;\">1HR</th>")
+        tableSb.append("</tr>")
+
+        var totalMnhrSum = 0
+        var totalOtSum = 0
+
+        fun appendRow(emp: Employee) {
+            val empNo = emp.employeeNo ?: emp.id
+            val fullName = "${emp.firstName ?: ""} ${emp.middleName ?: ""} ${emp.lastName ?: ""}".replace("\\s+".toRegex(), " ").trim().uppercase()
+            val s = schedules.find { it.employeeId == empNo && it.date == targetDate }
+            val schedText = s?.scheduleText ?: s?.tag ?: ""
+            val h = calculateBreaklistHours(schedText)
+
+            if (h.isSickLeave) return
+
+            val mnhrVal = h.mnhr.toIntOrNull() ?: 0
+            val otVal = h.overtime.toIntOrNull() ?: 0
+            totalMnhrSum += mnhrVal
+            totalOtSum += otVal
+
+            val coffeeRec = coffeeBreaks.firstOrNull { (it.employeeId == empNo || it.employeeId == emp.id) && it.date == targetDate }
+            val timeOut = coffeeRec?.timeOut ?: ""
+            val timeIn = coffeeRec?.timeIn ?: ""
+
+            val isWorkingShift = h.mnhr.isNotBlank() && h.mnhr != "0" && !h.isSickLeave
+            val sigCell = if (isWorkingShift && !emp.signatureUri.isNullOrBlank()) {
+                val sigUri = emp.signatureUri.trim()
+                if (sigUri.startsWith("http://") || sigUri.startsWith("https://")) {
+                    "<img src=\"${sigUri}\" style=\"max-height:22px; max-width:85px; object-fit:contain; mix-blend-mode:multiply; filter:contrast(200%);\">"
+                } else {
+                    "<span style=\"color:#16A34A; font-weight:bold; font-size:10pt;\">✔ SIGNED</span>"
+                }
+            } else ""
+
+            tableSb.append("<tr style=\"height: 24px; max-height: 24px; overflow: hidden;\">")
+            tableSb.append("<td class=\"data-id\">").append(empNo).append("</td>")
+            tableSb.append("<td class=\"data-name\">").append(fullName).append("</td>")
+            tableSb.append("<td class=\"data-sched\">").append(schedText).append("</td>")
+            tableSb.append("<td class=\"data-mnhr\">").append(h.mnhr).append("</td>")
+            tableSb.append("<td class=\"data-mnhr\" style=\"color:#CC0000;\">").append(h.overtime).append("</td>")
+            tableSb.append("<td class=\"data-mnhr\">").append(timeOut).append("</td>")
+            tableSb.append("<td class=\"data-mnhr\" style=\"color:#16A34A;\">").append(timeIn).append("</td>")
+            tableSb.append("<td class=\"data-mnhr\" style=\"color:#16A34A; font-weight:bold;\">").append(if (h.has1HrBreak) "✔" else "").append("</td>")
+            tableSb.append("<td class=\"data-blank\" style=\"text-align:center;\">").append(sigCell).append("</td>")
+            tableSb.append("</tr>")
         }
-        return "8"
+
+        mgmtList.forEach { appendRow(it) }
+        tableSb.append("<tr><td colspan=\"9\" class=\"section-bar\">SC</td></tr>")
+        scList.forEach { appendRow(it) }
+        tableSb.append("<tr><td colspan=\"9\" class=\"section-bar\">FUSION</td></tr>")
+        fusionList.forEach { appendRow(it) }
+
+        tableSb.append("<tr>")
+        tableSb.append("<td colspan=\"3\" class=\"data-name\" style=\"font-weight: 900; text-align: right; padding-right: 6px;\">TOTAL MNHRS</td>")
+        tableSb.append("<td class=\"data-mnhr\" style=\"font-weight: 900;\">").append(totalMnhrSum).append("</td>")
+        tableSb.append("<td colspan=\"5\" class=\"data-blank\"></td>")
+        tableSb.append("</tr>")
+
+        tableSb.append("<tr>")
+        tableSb.append("<td colspan=\"4\" class=\"data-name\" style=\"font-weight: 900; text-align: right; padding-right: 6px;\">TOTAL OVERTIME</td>")
+        tableSb.append("<td class=\"data-mnhr\" style=\"font-weight: 900; color:#CC0000;\">").append(totalOtSum).append("</td>")
+        tableSb.append("<td colspan=\"4\" class=\"data-blank\"></td>")
+        tableSb.append("</tr>")
+        tableSb.append("</table>")
+
+        return tableSb.toString()
     }
 
     val sb = StringBuilder()
@@ -10848,89 +10929,12 @@ fun generateBreaklistHtmlXls(
     sb.append("  .quote-cell { font-family: Arial; font-weight: bold; font-style: italic; font-size: 11pt; color: #1565C0; text-align: center; padding-top: 12px; }")
     sb.append("</style></head><body>")
 
-    sb.append("<table border=\"1\" style=\"border-collapse: collapse; width: 100%;\">")
-    
-    // Title row
-    sb.append("<tr>")
-    sb.append("<td colspan=\"5\" class=\"title-row\">Breaklist - CKSMCLARK</td>")
-    sb.append("<td colspan=\"4\" class=\"date-row\">DATE: ").append(selectedDateStr).append("</td>")
-    sb.append("</tr>")
-
-    // Column Headers
-    sb.append("<tr>")
-    sb.append("<th rowspan=\"2\" class=\"header-col\" style=\"width: 100px;\">ID #</th>")
-    sb.append("<th rowspan=\"2\" class=\"header-col\" style=\"width: 260px;\">NAME</th>")
-    sb.append("<th rowspan=\"2\" class=\"header-col\" style=\"width: 110px;\">SCHEDULE</th>")
-    sb.append("<th rowspan=\"2\" class=\"header-col\" style=\"width: 90px;\">TOTAL MNHR</th>")
-    sb.append("<th rowspan=\"2\" class=\"header-col\" style=\"width: 90px;\">OVERTIME</th>")
-    sb.append("<th colspan=\"3\" class=\"header-col\">BREAK</th>")
-    sb.append("<th rowspan=\"2\" class=\"header-col\" style=\"width: 110px;\">Signature</th>")
-    sb.append("</tr>")
-    sb.append("<tr>")
-    sb.append("<th class=\"header-col\" style=\"width: 80px;\">15 MIN OUT</th>")
-    sb.append("<th class=\"header-col\" style=\"width: 80px;\">15 MIN IN</th>")
-    sb.append("<th class=\"header-col\" style=\"width: 60px;\">1HR</th>")
-    sb.append("</tr>")
-
-    var totalMnhrSum = 0
-    var totalOtSum = 0
-
-    fun appendRow(emp: Employee) {
-        val empNo = emp.employeeNo ?: emp.id
-        val fullName = "${emp.firstName ?: ""} ${emp.middleName ?: ""} ${emp.lastName ?: ""}".replace("\\s+".toRegex(), " ").trim().uppercase()
-        val s = schedules.find { it.employeeId == empNo && it.date == selectedDateStr }
-        val schedText = s?.scheduleText ?: s?.tag ?: ""
-        val h = calculateBreaklistHours(schedText)
-
-        if (h.isSickLeave) return
-
-        val mnhrVal = h.mnhr.toIntOrNull() ?: 0
-        val otVal = h.overtime.toIntOrNull() ?: 0
-        totalMnhrSum += mnhrVal
-        totalOtSum += otVal
-
-        val coffeeRec = coffeeBreaks.firstOrNull { (it.employeeId == empNo || it.employeeId == emp.id) && it.date == selectedDateStr }
-        val timeOut = coffeeRec?.timeOut ?: ""
-        val timeIn = coffeeRec?.timeIn ?: ""
-
-        val sigCell = if (!emp.signatureUri.isNullOrBlank() && h.mnhr.isNotBlank() && h.mnhr != "0") {
-            "<img src=\"${emp.signatureUri}\" style=\"max-height:22px; max-width:90px;\">"
-        } else ""
-
-        sb.append("<tr>")
-        sb.append("<td class=\"data-id\">").append(empNo).append("</td>")
-        sb.append("<td class=\"data-name\">").append(fullName).append("</td>")
-        sb.append("<td class=\"data-sched\">").append(schedText).append("</td>")
-        sb.append("<td class=\"data-mnhr\">").append(h.mnhr).append("</td>")
-        sb.append("<td class=\"data-mnhr\" style=\"color:#CC0000;\">").append(h.overtime).append("</td>")
-        sb.append("<td class=\"data-mnhr\">").append(timeOut).append("</td>")
-        sb.append("<td class=\"data-mnhr\" style=\"color:#16A34A;\">").append(timeIn).append("</td>")
-        sb.append("<td class=\"data-mnhr\" style=\"color:#16A34A; font-weight:bold;\">").append(if (h.has1HrBreak) "✔" else "").append("</td>")
-        sb.append("<td class=\"data-blank\" style=\"text-align:center;\">").append(sigCell).append("</td>")
-        sb.append("</tr>")
+    sb.append(buildSingleDateTable(selectedDateStr))
+    if (!selectedDateStr2.isNullOrBlank() && selectedDateStr2 != selectedDateStr) {
+        sb.append("<br><br>")
+        sb.append(buildSingleDateTable(selectedDateStr2))
     }
-
-    mgmtList.forEach { appendRow(it) }
-    sb.append("<tr><td colspan=\"9\" class=\"section-bar\">SC</td></tr>")
-    scList.forEach { appendRow(it) }
-    sb.append("<tr><td colspan=\"9\" class=\"section-bar\">FUSION</td></tr>")
-    fusionList.forEach { appendRow(it) }
-
-    sb.append("<tr>")
-    sb.append("<td colspan=\"3\" class=\"data-name\" style=\"font-weight: 900; text-align: right; padding-right: 6px;\">TOTAL MNHRS</td>")
-    sb.append("<td class=\"data-mnhr\" style=\"font-weight: 900;\">").append(totalMnhrSum).append("</td>")
-    sb.append("<td colspan=\"5\" class=\"data-blank\"></td>")
-    sb.append("</tr>")
-
-    sb.append("<tr>")
-    sb.append("<td colspan=\"4\" class=\"data-name\" style=\"font-weight: 900; text-align: right; padding-right: 6px;\">TOTAL OVERTIME</td>")
-    sb.append("<td class=\"data-mnhr\" style=\"font-weight: 900; color: #CC0000;\">").append(totalOtSum).append("</td>")
-    sb.append("<td colspan=\"4\" class=\"data-blank\"></td>")
-    sb.append("</tr>")
-
-    sb.append("</table>")
-    sb.append("<div class=\"quote-cell\">\"We are not just a TEAM, we are FAMILY.\"</div>")
-    sb.append("</body></html>")
+    sb.append("<br><div class=\"quote-cell\">\"We are not just a TEAM, we are FAMILY.\"</div></body></html>")
 
     return sb.toString()
 }
@@ -10941,20 +10945,24 @@ fun BreaklistSheetDialog(
     allEmployees: List<Employee>,
     allSchedules: List<EmployeeSchedule>,
     viewModel: AttendanceViewModel,
-    onExportCsv: (String) -> Unit,
+    onExportCsv: (String, String) -> Unit,
     onDismiss: () -> Unit
 ) {
     var selectedDate by remember { mutableStateOf(LocalDate.now()) }
+    var selectedDate2 by remember { mutableStateOf(LocalDate.now().plusDays(1)) }
     val selectedDateStr = selectedDate.toString()
-    val formattedDate = selectedDate.format(DateTimeFormatter.ofPattern("MM / dd / yyyy"))
+    val selectedDate2Str = selectedDate2.toString()
 
     var coffeeBreaksMap by remember { mutableStateOf<Map<String, CoffeeBreakRecord>>(emptyMap()) }
 
-    LaunchedEffect(selectedDateStr) {
+    LaunchedEffect(selectedDateStr, selectedDate2Str) {
         withContext(Dispatchers.IO) {
-            val breaks = viewModel.fetchCoffeeBreaksForDate(selectedDateStr)
+            val breaks1 = viewModel.fetchCoffeeBreaksForDate(selectedDateStr)
+            val breaks2 = viewModel.fetchCoffeeBreaksForDate(selectedDate2Str)
+            val combined = (breaks1 + breaks2).associateBy { "${it.employeeId}_${it.date}" }
+            val fallback = (breaks1 + breaks2).associateBy { it.employeeId }
             withContext(Dispatchers.Main) {
-                coffeeBreaksMap = breaks.associateBy { it.employeeId }
+                coffeeBreaksMap = fallback + combined
             }
         }
     }
@@ -11018,237 +11026,252 @@ fun BreaklistSheetDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         title = {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column {
-                    Text("Breaklist - CKSMCLARK", fontWeight = FontWeight.Black, color = Color(0xFFCC0000))
-                    Text("DATE: $formattedDate", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = { selectedDate = selectedDate.minusDays(1) }) {
-                        Icon(Icons.Default.ChevronLeft, null)
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Text("Breaklist - CKSMCLARK", fontWeight = FontWeight.Black, color = Color(0xFFCC0000), fontSize = 16.sp)
+                Spacer(Modifier.height(4.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("Day 1: ", fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                        IconButton(onClick = { selectedDate = selectedDate.minusDays(1) }, modifier = Modifier.size(24.dp)) {
+                            Icon(Icons.Default.ChevronLeft, null, modifier = Modifier.size(16.dp))
+                        }
+                        Text(selectedDate.format(DateTimeFormatter.ofPattern("MM/dd")), fontSize = 10.sp, fontWeight = FontWeight.Black)
+                        IconButton(onClick = { selectedDate = selectedDate.plusDays(1) }, modifier = Modifier.size(24.dp)) {
+                            Icon(Icons.Default.ChevronRight, null, modifier = Modifier.size(16.dp))
+                        }
                     }
-                    IconButton(onClick = { selectedDate = selectedDate.plusDays(1) }) {
-                        Icon(Icons.Default.ChevronRight, null)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("Day 2: ", fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                        IconButton(onClick = { selectedDate2 = selectedDate2.minusDays(1) }, modifier = Modifier.size(24.dp)) {
+                            Icon(Icons.Default.ChevronLeft, null, modifier = Modifier.size(16.dp))
+                        }
+                        Text(selectedDate2.format(DateTimeFormatter.ofPattern("MM/dd")), fontSize = 10.sp, fontWeight = FontWeight.Black)
+                        IconButton(onClick = { selectedDate2 = selectedDate2.plusDays(1) }, modifier = Modifier.size(24.dp)) {
+                            Icon(Icons.Default.ChevronRight, null, modifier = Modifier.size(16.dp))
+                        }
                     }
                 }
             }
         },
         text = {
             Column(modifier = Modifier.fillMaxWidth()) {
-                LazyColumn(
+                Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .heightIn(max = 400.dp)
+                        .heightIn(max = 420.dp)
                         .background(Color.White, RoundedCornerShape(8.dp))
                         .border(1.dp, Color.Black, RoundedCornerShape(8.dp))
+                        .horizontalScroll(rememberScrollState())
                 ) {
-                    // Header Row 1 & 2
-                    item {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .background(Color(0xFFF7D674))
-                                .border(0.5.dp, Color.Black)
-                        ) {
-                            Row(
+                    LazyColumn(modifier = Modifier.width(660.dp)) {
+                        // Header Row
+                        item {
+                            Column(
                                 modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(vertical = 4.dp, horizontal = 2.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text("ID #", modifier = Modifier.weight(1.0f), fontSize = 8.sp, fontWeight = FontWeight.Black, color = Color.Black, textAlign = TextAlign.Center)
-                                Text("NAME", modifier = Modifier.weight(2.4f), fontSize = 8.sp, fontWeight = FontWeight.Black, color = Color.Black, textAlign = TextAlign.Center)
-                                Text("SCHEDULE", modifier = Modifier.weight(1.2f), fontSize = 8.sp, fontWeight = FontWeight.Black, color = Color.Black, textAlign = TextAlign.Center)
-                                Text("TOTAL MNHR", modifier = Modifier.weight(1.0f), fontSize = 7.sp, fontWeight = FontWeight.Black, color = Color.Black, textAlign = TextAlign.Center)
-                                Text("OVERTIME", modifier = Modifier.weight(1.0f), fontSize = 7.sp, fontWeight = FontWeight.Black, color = Color.Black, textAlign = TextAlign.Center)
-                                
-                                Column(modifier = Modifier.weight(2.7f), horizontalAlignment = Alignment.CenterHorizontally) {
-                                    Text("BREAK", fontSize = 8.sp, fontWeight = FontWeight.Black, color = Color.Black, textAlign = TextAlign.Center)
-                                    HorizontalDivider(color = Color.Black, thickness = 0.5.dp)
-                                    Row(modifier = Modifier.fillMaxWidth()) {
-                                        Text("15 OUT", modifier = Modifier.weight(0.9f), fontSize = 6.5.sp, fontWeight = FontWeight.ExtraBold, color = Color.Black, textAlign = TextAlign.Center)
-                                        Text("15 IN", modifier = Modifier.weight(0.9f), fontSize = 6.5.sp, fontWeight = FontWeight.ExtraBold, color = Color.Black, textAlign = TextAlign.Center)
-                                        Text("1HR", modifier = Modifier.weight(0.9f), fontSize = 6.5.sp, fontWeight = FontWeight.ExtraBold, color = Color.Black, textAlign = TextAlign.Center)
-                                    }
-                                }
-                                
-                                Text("Signature", modifier = Modifier.weight(1.2f), fontSize = 8.sp, fontWeight = FontWeight.Black, color = Color.Black, textAlign = TextAlign.Center)
-                            }
-                        }
-                    }
-
-                    // Section 1: MANAGEMENT
-                    items(mgmtList) { emp ->
-                        val empNo = emp.employeeNo ?: emp.id
-                        val fullName = "${emp.firstName ?: ""} ${emp.lastName ?: ""}".trim().uppercase()
-                        val s = allSchedules.find { it.employeeId == empNo && it.date == selectedDateStr }
-                        val schedText = s?.scheduleText ?: s?.tag ?: ""
-                        val h = calculateBreaklistHours(schedText)
-                        val coffeeRec = coffeeBreaksMap[empNo]
-                        val timeOut = coffeeRec?.timeOut ?: ""
-                        val timeIn = coffeeRec?.timeIn ?: ""
-
-                        if (!h.isSickLeave) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
+                                    .width(660.dp)
+                                    .background(Color(0xFFF7D674))
                                     .border(0.5.dp, Color.Black)
-                                    .padding(vertical = 3.dp, horizontal = 2.dp),
-                                verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Text(empNo, modifier = Modifier.weight(1.0f), fontSize = 8.sp, fontWeight = FontWeight.Bold, color = Color.Black, textAlign = TextAlign.Center)
-                                Text(fullName, modifier = Modifier.weight(2.4f), fontSize = 8.sp, fontWeight = FontWeight.Bold, color = Color.Black, maxLines = 1)
-                                Text(schedText, modifier = Modifier.weight(1.2f), fontSize = 8.sp, fontWeight = FontWeight.Bold, color = Color(0xFF1565C0), textAlign = TextAlign.Center)
-                                Text(h.mnhr, modifier = Modifier.weight(1.0f), fontSize = 8.sp, fontWeight = FontWeight.Bold, color = Color.Black, textAlign = TextAlign.Center)
-                                Text(h.overtime, modifier = Modifier.weight(1.0f), fontSize = 8.sp, fontWeight = FontWeight.Bold, color = Color(0xFFCC0000), textAlign = TextAlign.Center)
-                                Text(timeOut, modifier = Modifier.weight(0.9f), fontSize = 6.5.sp, fontWeight = FontWeight.Bold, color = Color.Black, textAlign = TextAlign.Center)
-                                Text(timeIn, modifier = Modifier.weight(0.9f), fontSize = 6.5.sp, fontWeight = FontWeight.Bold, color = Color(0xFF16A34A), textAlign = TextAlign.Center)
-                                Text(if (h.has1HrBreak) "✔" else "", modifier = Modifier.weight(0.9f), fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFF16A34A), textAlign = TextAlign.Center)
-                                Box(modifier = Modifier.weight(1.2f), contentAlignment = Alignment.Center) {
-                                    if (!emp.signatureUri.isNullOrBlank() && h.mnhr.isNotBlank() && h.mnhr != "0") {
-                                        coil.compose.AsyncImage(
-                                            model = emp.signatureUri,
-                                            contentDescription = null,
-                                            modifier = Modifier.height(20.dp)
-                                        )
+                                Row(
+                                    modifier = Modifier
+                                        .width(660.dp)
+                                        .padding(vertical = 4.dp, horizontal = 2.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text("ID #", modifier = Modifier.width(65.dp), fontSize = 8.5.sp, fontWeight = FontWeight.Black, color = Color.Black, textAlign = TextAlign.Center)
+                                    Text("NAME", modifier = Modifier.width(165.dp), fontSize = 8.5.sp, fontWeight = FontWeight.Black, color = Color.Black, textAlign = TextAlign.Center)
+                                    Text("SCHEDULE", modifier = Modifier.width(75.dp), fontSize = 8.5.sp, fontWeight = FontWeight.Black, color = Color.Black, textAlign = TextAlign.Center)
+                                    Text("TOTAL MNHR", modifier = Modifier.width(60.dp), fontSize = 7.5.sp, fontWeight = FontWeight.Black, color = Color.Black, textAlign = TextAlign.Center)
+                                    Text("OVERTIME", modifier = Modifier.width(60.dp), fontSize = 7.5.sp, fontWeight = FontWeight.Black, color = Color.Black, textAlign = TextAlign.Center)
+                                    
+                                    Column(modifier = Modifier.width(150.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                                        Text("BREAK", fontSize = 8.5.sp, fontWeight = FontWeight.Black, color = Color.Black, textAlign = TextAlign.Center)
+                                        HorizontalDivider(color = Color.Black, thickness = 0.5.dp)
+                                        Row(modifier = Modifier.fillMaxWidth()) {
+                                            Text("15 OUT", modifier = Modifier.width(55.dp), fontSize = 7.sp, fontWeight = FontWeight.ExtraBold, color = Color.Black, textAlign = TextAlign.Center)
+                                            Text("15 IN", modifier = Modifier.width(55.dp), fontSize = 7.sp, fontWeight = FontWeight.ExtraBold, color = Color.Black, textAlign = TextAlign.Center)
+                                            Text("1HR", modifier = Modifier.width(40.dp), fontSize = 7.sp, fontWeight = FontWeight.ExtraBold, color = Color.Black, textAlign = TextAlign.Center)
+                                        }
                                     }
+                                    
+                                    Text("Signature", modifier = Modifier.width(70.dp), fontSize = 8.5.sp, fontWeight = FontWeight.Black, color = Color.Black, textAlign = TextAlign.Center)
                                 }
                             }
                         }
-                    }
 
-                    // Section 2: SC Header & Members
-                    item {
-                        Surface(color = Color(0xFFF7D674), modifier = Modifier.fillMaxWidth().border(0.5.dp, Color.Black)) {
-                            Text("SC", modifier = Modifier.padding(3.dp), fontWeight = FontWeight.Black, fontSize = 9.sp, color = Color.Black, textAlign = TextAlign.Center)
-                        }
-                    }
-                    items(scList) { emp ->
-                        val empNo = emp.employeeNo ?: emp.id
-                        val fullName = "${emp.firstName ?: ""} ${emp.lastName ?: ""}".trim().uppercase()
-                        val s = allSchedules.find { it.employeeId == empNo && it.date == selectedDateStr }
-                        val schedText = s?.scheduleText ?: s?.tag ?: ""
-                        val h = calculateBreaklistHours(schedText)
-                        val coffeeRec = coffeeBreaksMap[empNo]
-                        val timeOut = coffeeRec?.timeOut ?: ""
-                        val timeIn = coffeeRec?.timeIn ?: ""
-
-                        if (!h.isSickLeave) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .border(0.5.dp, Color.Black)
-                                    .padding(vertical = 3.dp, horizontal = 2.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(empNo, modifier = Modifier.weight(1.0f), fontSize = 8.sp, fontWeight = FontWeight.Bold, color = Color.Black, textAlign = TextAlign.Center)
-                                Text(fullName, modifier = Modifier.weight(2.4f), fontSize = 8.sp, fontWeight = FontWeight.Bold, color = Color.Black, maxLines = 1)
-                                Text(schedText, modifier = Modifier.weight(1.2f), fontSize = 8.sp, fontWeight = FontWeight.Bold, color = Color(0xFF1565C0), textAlign = TextAlign.Center)
-                                Text(h.mnhr, modifier = Modifier.weight(1.0f), fontSize = 8.sp, fontWeight = FontWeight.Bold, color = Color.Black, textAlign = TextAlign.Center)
-                                Text(h.overtime, modifier = Modifier.weight(1.0f), fontSize = 8.sp, fontWeight = FontWeight.Bold, color = Color(0xFFCC0000), textAlign = TextAlign.Center)
-                                Text(timeOut, modifier = Modifier.weight(0.9f), fontSize = 6.5.sp, fontWeight = FontWeight.Bold, color = Color.Black, textAlign = TextAlign.Center)
-                                Text(timeIn, modifier = Modifier.weight(0.9f), fontSize = 6.5.sp, fontWeight = FontWeight.Bold, color = Color(0xFF16A34A), textAlign = TextAlign.Center)
-                                Text(if (h.has1HrBreak) "✔" else "", modifier = Modifier.weight(0.9f), fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFF16A34A), textAlign = TextAlign.Center)
-                                Box(modifier = Modifier.weight(1.2f), contentAlignment = Alignment.Center) {
-                                    if (!emp.signatureUri.isNullOrBlank() && h.mnhr.isNotBlank() && h.mnhr != "0") {
-                                        coil.compose.AsyncImage(
-                                            model = emp.signatureUri,
-                                            contentDescription = null,
-                                            modifier = Modifier.height(20.dp)
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-
-                    // Section 3: FUSION Header & Members
-                    item {
-                        Surface(color = Color(0xFFF7D674), modifier = Modifier.fillMaxWidth().border(0.5.dp, Color.Black)) {
-                            Text("FUSION", modifier = Modifier.padding(3.dp), fontWeight = FontWeight.Black, fontSize = 9.sp, color = Color.Black, textAlign = TextAlign.Center)
-                        }
-                    }
-                    items(fusionList) { emp ->
-                        val empNo = emp.employeeNo ?: emp.id
-                        val fullName = "${emp.firstName ?: ""} ${emp.lastName ?: ""}".trim().uppercase()
-                        val s = allSchedules.find { it.employeeId == empNo && it.date == selectedDateStr }
-                        val schedText = s?.scheduleText ?: s?.tag ?: ""
-                        val h = calculateBreaklistHours(schedText)
-                        val coffeeRec = coffeeBreaksMap[empNo]
-                        val timeOut = coffeeRec?.timeOut ?: ""
-                        val timeIn = coffeeRec?.timeIn ?: ""
-
-                        if (!h.isSickLeave) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .border(0.5.dp, Color.Black)
-                                    .padding(vertical = 3.dp, horizontal = 2.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(empNo, modifier = Modifier.weight(1.0f), fontSize = 8.sp, fontWeight = FontWeight.Bold, color = Color.Black, textAlign = TextAlign.Center)
-                                Text(fullName, modifier = Modifier.weight(2.4f), fontSize = 8.sp, fontWeight = FontWeight.Bold, color = Color.Black, maxLines = 1)
-                                Text(schedText, modifier = Modifier.weight(1.2f), fontSize = 8.sp, fontWeight = FontWeight.Bold, color = Color(0xFF1565C0), textAlign = TextAlign.Center)
-                                Text(h.mnhr, modifier = Modifier.weight(1.0f), fontSize = 8.sp, fontWeight = FontWeight.Bold, color = Color.Black, textAlign = TextAlign.Center)
-                                Text(h.overtime, modifier = Modifier.weight(1.0f), fontSize = 8.sp, fontWeight = FontWeight.Bold, color = Color(0xFFCC0000), textAlign = TextAlign.Center)
-                                Text(timeOut, modifier = Modifier.weight(0.9f), fontSize = 6.5.sp, fontWeight = FontWeight.Bold, color = Color.Black, textAlign = TextAlign.Center)
-                                Text(timeIn, modifier = Modifier.weight(0.9f), fontSize = 6.5.sp, fontWeight = FontWeight.Bold, color = Color(0xFF16A34A), textAlign = TextAlign.Center)
-                                Text(if (h.has1HrBreak) "✔" else "", modifier = Modifier.weight(0.9f), fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFF16A34A), textAlign = TextAlign.Center)
-                                Box(modifier = Modifier.weight(1.2f), contentAlignment = Alignment.Center) {
-                                    if (!emp.signatureUri.isNullOrBlank() && h.mnhr.isNotBlank() && h.mnhr != "0") {
-                                        coil.compose.AsyncImage(
-                                            model = emp.signatureUri,
-                                            contentDescription = null,
-                                            modifier = Modifier.height(20.dp)
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-
-                    // Total Summary Rows
-                    item {
-                        val totalMnhrSum = activeEmps.sumOf { emp ->
+                        // Section 1: MANAGEMENT
+                        items(mgmtList) { emp ->
                             val empNo = emp.employeeNo ?: emp.id
+                            val fullName = "${emp.firstName ?: ""} ${emp.lastName ?: ""}".trim().uppercase()
                             val s = allSchedules.find { it.employeeId == empNo && it.date == selectedDateStr }
-                            val h = calculateBreaklistHours(s?.scheduleText ?: s?.tag)
-                            if (h.isSickLeave) 0 else (h.mnhr.toIntOrNull() ?: 0)
-                        }
+                            val schedText = s?.scheduleText ?: s?.tag ?: ""
+                            val h = calculateBreaklistHours(schedText)
+                            val coffeeRec = coffeeBreaksMap["${empNo}_${selectedDateStr}"] ?: coffeeBreaksMap[empNo]
+                            val timeOut = coffeeRec?.timeOut ?: ""
+                            val timeIn = coffeeRec?.timeIn ?: ""
 
-                        val totalOtSum = activeEmps.sumOf { emp ->
-                            val empNo = emp.employeeNo ?: emp.id
-                            val s = allSchedules.find { it.employeeId == empNo && it.date == selectedDateStr }
-                            val h = calculateBreaklistHours(s?.scheduleText ?: s?.tag)
-                            if (h.isSickLeave) 0 else (h.overtime.toIntOrNull() ?: 0)
-                        }
-
-                        Column(modifier = Modifier.fillMaxWidth()) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .border(0.5.dp, Color.Black)
-                                    .padding(vertical = 4.dp, horizontal = 4.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text("TOTAL MNHRS", modifier = Modifier.weight(4.6f), fontSize = 9.sp, fontWeight = FontWeight.Black, color = Color.Black, textAlign = TextAlign.End)
-                                Text(totalMnhrSum.toString(), modifier = Modifier.weight(1.0f), fontSize = 9.sp, fontWeight = FontWeight.Black, color = Color.Black, textAlign = TextAlign.Center)
-                                Text("", modifier = Modifier.weight(4.8f))
+                            if (!h.isSickLeave) {
+                                Row(
+                                    modifier = Modifier
+                                        .width(660.dp)
+                                        .border(0.5.dp, Color.Black)
+                                        .padding(vertical = 3.dp, horizontal = 2.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(empNo, modifier = Modifier.width(65.dp), fontSize = 8.5.sp, fontWeight = FontWeight.Bold, color = Color.Black, textAlign = TextAlign.Center, maxLines = 1, softWrap = false)
+                                    Text(fullName, modifier = Modifier.width(165.dp), fontSize = 8.5.sp, fontWeight = FontWeight.Bold, color = Color.Black, maxLines = 1, softWrap = false)
+                                    Text(schedText, modifier = Modifier.width(75.dp), fontSize = 8.5.sp, fontWeight = FontWeight.Bold, color = Color(0xFF1565C0), textAlign = TextAlign.Center, maxLines = 1, softWrap = false)
+                                    Text(h.mnhr, modifier = Modifier.width(60.dp), fontSize = 8.5.sp, fontWeight = FontWeight.Bold, color = Color.Black, textAlign = TextAlign.Center, maxLines = 1, softWrap = false)
+                                    Text(h.overtime, modifier = Modifier.width(60.dp), fontSize = 8.5.sp, fontWeight = FontWeight.Bold, color = Color(0xFFCC0000), textAlign = TextAlign.Center, maxLines = 1, softWrap = false)
+                                    Text(timeOut, modifier = Modifier.width(55.dp), fontSize = 7.5.sp, fontWeight = FontWeight.Bold, color = Color.Black, textAlign = TextAlign.Center, maxLines = 1, softWrap = false)
+                                    Text(timeIn, modifier = Modifier.width(55.dp), fontSize = 7.5.sp, fontWeight = FontWeight.Bold, color = Color(0xFF16A34A), textAlign = TextAlign.Center, maxLines = 1, softWrap = false)
+                                    Text(if (h.has1HrBreak) "✔" else "", modifier = Modifier.width(40.dp), fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFF16A34A), textAlign = TextAlign.Center, maxLines = 1, softWrap = false)
+                                    Box(modifier = Modifier.width(70.dp), contentAlignment = Alignment.Center) {
+                                        if (!emp.signatureUri.isNullOrBlank() && h.mnhr.isNotBlank() && h.mnhr != "0") {
+                                            coil.compose.AsyncImage(
+                                                model = emp.signatureUri,
+                                                contentDescription = null,
+                                                modifier = Modifier.height(18.dp)
+                                            )
+                                        }
+                                    }
+                                }
                             }
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .border(0.5.dp, Color.Black)
-                                    .padding(vertical = 4.dp, horizontal = 4.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text("TOTAL OVERTIME", modifier = Modifier.weight(5.6f), fontSize = 9.sp, fontWeight = FontWeight.Black, color = Color.Black, textAlign = TextAlign.End)
-                                Text(totalOtSum.toString(), modifier = Modifier.weight(1.0f), fontSize = 9.sp, fontWeight = FontWeight.Black, color = Color(0xFFCC0000), textAlign = TextAlign.Center)
-                                Text("", modifier = Modifier.weight(3.8f))
+                        }
+
+                        // Section 2: SC Header & Members
+                        item {
+                            Surface(color = Color(0xFFF7D674), modifier = Modifier.width(660.dp).border(0.5.dp, Color.Black)) {
+                                Text("SC", modifier = Modifier.padding(3.dp), fontWeight = FontWeight.Black, fontSize = 9.sp, color = Color.Black, textAlign = TextAlign.Center)
+                            }
+                        }
+                        items(scList) { emp ->
+                            val empNo = emp.employeeNo ?: emp.id
+                            val fullName = "${emp.firstName ?: ""} ${emp.lastName ?: ""}".trim().uppercase()
+                            val s = allSchedules.find { it.employeeId == empNo && it.date == selectedDateStr }
+                            val schedText = s?.scheduleText ?: s?.tag ?: ""
+                            val h = calculateBreaklistHours(schedText)
+                            val coffeeRec = coffeeBreaksMap["${empNo}_${selectedDateStr}"] ?: coffeeBreaksMap[empNo]
+                            val timeOut = coffeeRec?.timeOut ?: ""
+                            val timeIn = coffeeRec?.timeIn ?: ""
+
+                            if (!h.isSickLeave) {
+                                Row(
+                                    modifier = Modifier
+                                        .width(660.dp)
+                                        .border(0.5.dp, Color.Black)
+                                        .padding(vertical = 3.dp, horizontal = 2.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(empNo, modifier = Modifier.width(65.dp), fontSize = 8.5.sp, fontWeight = FontWeight.Bold, color = Color.Black, textAlign = TextAlign.Center, maxLines = 1, softWrap = false)
+                                    Text(fullName, modifier = Modifier.width(165.dp), fontSize = 8.5.sp, fontWeight = FontWeight.Bold, color = Color.Black, maxLines = 1, softWrap = false)
+                                    Text(schedText, modifier = Modifier.width(75.dp), fontSize = 8.5.sp, fontWeight = FontWeight.Bold, color = Color(0xFF1565C0), textAlign = TextAlign.Center, maxLines = 1, softWrap = false)
+                                    Text(h.mnhr, modifier = Modifier.width(60.dp), fontSize = 8.5.sp, fontWeight = FontWeight.Bold, color = Color.Black, textAlign = TextAlign.Center, maxLines = 1, softWrap = false)
+                                    Text(h.overtime, modifier = Modifier.width(60.dp), fontSize = 8.5.sp, fontWeight = FontWeight.Bold, color = Color(0xFFCC0000), textAlign = TextAlign.Center, maxLines = 1, softWrap = false)
+                                    Text(timeOut, modifier = Modifier.width(55.dp), fontSize = 7.5.sp, fontWeight = FontWeight.Bold, color = Color.Black, textAlign = TextAlign.Center, maxLines = 1, softWrap = false)
+                                    Text(timeIn, modifier = Modifier.width(55.dp), fontSize = 7.5.sp, fontWeight = FontWeight.Bold, color = Color(0xFF16A34A), textAlign = TextAlign.Center, maxLines = 1, softWrap = false)
+                                    Text(if (h.has1HrBreak) "✔" else "", modifier = Modifier.width(40.dp), fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFF16A34A), textAlign = TextAlign.Center, maxLines = 1, softWrap = false)
+                                    Box(modifier = Modifier.width(70.dp), contentAlignment = Alignment.Center) {
+                                        if (!emp.signatureUri.isNullOrBlank() && h.mnhr.isNotBlank() && h.mnhr != "0") {
+                                            coil.compose.AsyncImage(
+                                                model = emp.signatureUri,
+                                                contentDescription = null,
+                                                modifier = Modifier.height(18.dp)
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        // Section 3: FUSION Header & Members
+                        item {
+                            Surface(color = Color(0xFFF7D674), modifier = Modifier.width(660.dp).border(0.5.dp, Color.Black)) {
+                                Text("FUSION", modifier = Modifier.padding(3.dp), fontWeight = FontWeight.Black, fontSize = 9.sp, color = Color.Black, textAlign = TextAlign.Center)
+                            }
+                        }
+                        items(fusionList) { emp ->
+                            val empNo = emp.employeeNo ?: emp.id
+                            val fullName = "${emp.firstName ?: ""} ${emp.lastName ?: ""}".trim().uppercase()
+                            val s = allSchedules.find { it.employeeId == empNo && it.date == selectedDateStr }
+                            val schedText = s?.scheduleText ?: s?.tag ?: ""
+                            val h = calculateBreaklistHours(schedText)
+                            val coffeeRec = coffeeBreaksMap["${empNo}_${selectedDateStr}"] ?: coffeeBreaksMap[empNo]
+                            val timeOut = coffeeRec?.timeOut ?: ""
+                            val timeIn = coffeeRec?.timeIn ?: ""
+
+                            if (!h.isSickLeave) {
+                                Row(
+                                    modifier = Modifier
+                                        .width(660.dp)
+                                        .border(0.5.dp, Color.Black)
+                                        .padding(vertical = 3.dp, horizontal = 2.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(empNo, modifier = Modifier.width(65.dp), fontSize = 8.5.sp, fontWeight = FontWeight.Bold, color = Color.Black, textAlign = TextAlign.Center, maxLines = 1, softWrap = false)
+                                    Text(fullName, modifier = Modifier.width(165.dp), fontSize = 8.5.sp, fontWeight = FontWeight.Bold, color = Color.Black, maxLines = 1, softWrap = false)
+                                    Text(schedText, modifier = Modifier.width(75.dp), fontSize = 8.5.sp, fontWeight = FontWeight.Bold, color = Color(0xFF1565C0), textAlign = TextAlign.Center, maxLines = 1, softWrap = false)
+                                    Text(h.mnhr, modifier = Modifier.width(60.dp), fontSize = 8.5.sp, fontWeight = FontWeight.Bold, color = Color.Black, textAlign = TextAlign.Center, maxLines = 1, softWrap = false)
+                                    Text(h.overtime, modifier = Modifier.width(60.dp), fontSize = 8.5.sp, fontWeight = FontWeight.Bold, color = Color(0xFFCC0000), textAlign = TextAlign.Center, maxLines = 1, softWrap = false)
+                                    Text(timeOut, modifier = Modifier.width(55.dp), fontSize = 7.5.sp, fontWeight = FontWeight.Bold, color = Color.Black, textAlign = TextAlign.Center, maxLines = 1, softWrap = false)
+                                    Text(timeIn, modifier = Modifier.width(55.dp), fontSize = 7.5.sp, fontWeight = FontWeight.Bold, color = Color(0xFF16A34A), textAlign = TextAlign.Center, maxLines = 1, softWrap = false)
+                                    Text(if (h.has1HrBreak) "✔" else "", modifier = Modifier.width(40.dp), fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFF16A34A), textAlign = TextAlign.Center, maxLines = 1, softWrap = false)
+                                    Box(modifier = Modifier.width(70.dp), contentAlignment = Alignment.Center) {
+                                        if (!emp.signatureUri.isNullOrBlank() && h.mnhr.isNotBlank() && h.mnhr != "0") {
+                                            coil.compose.AsyncImage(
+                                                model = emp.signatureUri,
+                                                contentDescription = null,
+                                                modifier = Modifier.height(18.dp)
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        // Total Summary Rows
+                        item {
+                            val totalMnhrSum = activeEmps.sumOf { emp ->
+                                val empNo = emp.employeeNo ?: emp.id
+                                val s = allSchedules.find { it.employeeId == empNo && it.date == selectedDateStr }
+                                val h = calculateBreaklistHours(s?.scheduleText ?: s?.tag)
+                                if (h.isSickLeave) 0 else (h.mnhr.toIntOrNull() ?: 0)
+                            }
+
+                            val totalOtSum = activeEmps.sumOf { emp ->
+                                val empNo = emp.employeeNo ?: emp.id
+                                val s = allSchedules.find { it.employeeId == empNo && it.date == selectedDateStr }
+                                val h = calculateBreaklistHours(s?.scheduleText ?: s?.tag)
+                                if (h.isSickLeave) 0 else (h.overtime.toIntOrNull() ?: 0)
+                            }
+
+                            Column(modifier = Modifier.width(660.dp)) {
+                                Row(
+                                    modifier = Modifier
+                                        .width(660.dp)
+                                        .border(0.5.dp, Color.Black)
+                                        .padding(vertical = 4.dp, horizontal = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text("TOTAL MNHRS", modifier = Modifier.width(305.dp), fontSize = 9.sp, fontWeight = FontWeight.Black, color = Color.Black, textAlign = TextAlign.End)
+                                    Text(totalMnhrSum.toString(), modifier = Modifier.width(60.dp), fontSize = 9.sp, fontWeight = FontWeight.Black, color = Color.Black, textAlign = TextAlign.Center)
+                                    Text("", modifier = Modifier.width(295.dp))
+                                }
+                                Row(
+                                    modifier = Modifier
+                                        .width(660.dp)
+                                        .border(0.5.dp, Color.Black)
+                                        .padding(vertical = 4.dp, horizontal = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text("TOTAL OVERTIME", modifier = Modifier.width(365.dp), fontSize = 9.sp, fontWeight = FontWeight.Black, color = Color.Black, textAlign = TextAlign.End)
+                                    Text(totalOtSum.toString(), modifier = Modifier.width(60.dp), fontSize = 9.sp, fontWeight = FontWeight.Black, color = Color(0xFFCC0000), textAlign = TextAlign.Center)
+                                    Text("", modifier = Modifier.width(235.dp))
+                                }
                             }
                         }
                     }
@@ -11266,12 +11289,12 @@ fun BreaklistSheetDialog(
         },
         confirmButton = {
             Button(
-                onClick = { onExportCsv(selectedDateStr) },
+                onClick = { onExportCsv(selectedDateStr, selectedDate2Str) },
                 colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
             ) {
                 Icon(Icons.Default.FileDownload, contentDescription = null, modifier = Modifier.size(16.dp))
                 Spacer(Modifier.width(6.dp))
-                Text("Export Excel (.xls)")
+                Text("Export 2-Day Excel (.xls)")
             }
         },
         dismissButton = {
@@ -11283,8 +11306,40 @@ fun BreaklistSheetDialog(
 }
 
 fun convertBitmapToBase64Png(bitmap: Bitmap): String {
+    val softwareBitmap = if (bitmap.config == Bitmap.Config.HARDWARE || !bitmap.isMutable) {
+        bitmap.copy(Bitmap.Config.ARGB_8888, true) ?: bitmap
+    } else {
+        bitmap
+    }
+
+    val width = softwareBitmap.width
+    val height = softwareBitmap.height
+    val mutableBitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+    val canvas = android.graphics.Canvas(mutableBitmap)
+    val paint = android.graphics.Paint()
+    canvas.drawBitmap(softwareBitmap, 0f, 0f, paint)
+
+    val pixels = IntArray(width * height)
+    mutableBitmap.getPixels(pixels, 0, width, 0, 0, width, height)
+
+    for (i in pixels.indices) {
+        val pixel = pixels[i]
+        val r = android.graphics.Color.red(pixel)
+        val g = android.graphics.Color.green(pixel)
+        val b = android.graphics.Color.blue(pixel)
+
+        // If pixel is near-white (paper background), make it fully transparent (Alpha = 0)
+        if (r > 190 && g > 190 && b > 190) {
+            pixels[i] = android.graphics.Color.TRANSPARENT
+        } else {
+            pixels[i] = android.graphics.Color.BLACK
+        }
+    }
+
+    mutableBitmap.setPixels(pixels, 0, width, 0, 0, width, height)
+
     val baos = java.io.ByteArrayOutputStream()
-    bitmap.compress(Bitmap.CompressFormat.PNG, 100, baos)
+    mutableBitmap.compress(Bitmap.CompressFormat.PNG, 100, baos)
     val bytes = baos.toByteArray()
     val base64Str = android.util.Base64.encodeToString(bytes, android.util.Base64.NO_WRAP)
     return "data:image/png;base64,$base64Str"
@@ -11299,64 +11354,85 @@ fun SignatureDrawDialog(
     onSaveSignature: (Bitmap) -> Unit,
     onDismiss: () -> Unit
 ) {
-    val pathState = remember { mutableStateListOf<androidx.compose.ui.graphics.Path>() }
-    var currentPath by remember { mutableStateOf<androidx.compose.ui.graphics.Path?>(null) }
+    val paths = remember { mutableStateListOf<Pair<android.graphics.Path, android.graphics.Paint>>() }
+    var currentPath = remember { android.graphics.Path() }
+    var isFullScreen by remember { mutableStateOf(false) }
+
+    val defaultPaint = remember {
+        android.graphics.Paint().apply {
+            color = android.graphics.Color.BLACK
+            style = android.graphics.Paint.Style.STROKE
+            strokeWidth = 8f
+            strokeCap = android.graphics.Paint.Cap.ROUND
+            strokeJoin = android.graphics.Paint.Join.ROUND
+            isAntiAlias = true
+        }
+    }
+
+    val dialogModifier = if (isFullScreen) {
+        Modifier.fillMaxSize()
+    } else {
+        Modifier.fillMaxWidth()
+    }
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        modifier = dialogModifier,
         title = {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("Draw Digital Signature", fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                TextButton(onClick = {
-                    pathState.clear()
-                    currentPath = null
-                }) {
-                    Text("Clear", color = Color.Red)
+                Text(if (isFullScreen) "Draw Signature (Full Screen)" else "Draw Digital Signature", fontWeight = FontWeight.Bold, fontSize = if (isFullScreen) 16.sp else 14.sp)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = { isFullScreen = !isFullScreen }) {
+                        Icon(Icons.Default.Edit, contentDescription = "Toggle Fullscreen", tint = MaterialTheme.colorScheme.primary)
+                    }
+                    TextButton(onClick = {
+                        paths.clear()
+                        currentPath.reset()
+                    }) {
+                        Text("Clear", color = Color.Red)
+                    }
                 }
             }
         },
         text = {
             Column(modifier = Modifier.fillMaxWidth()) {
-                Text("Draw signature below using your finger:", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Spacer(Modifier.height(8.dp))
+                if (!isFullScreen) {
+                    Text("Draw signature below using your finger:", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Spacer(Modifier.height(8.dp))
+                }
+
+                val canvasHeight = if (isFullScreen) 400.dp else 200.dp
 
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(180.dp)
+                        .height(canvasHeight)
                         .background(Color.White, RoundedCornerShape(8.dp))
                         .border(1.5.dp, Color.Black, RoundedCornerShape(8.dp))
                         .pointerInput(Unit) {
                             detectDragGestures(
                                 onDragStart = { offset ->
-                                    val newPath = androidx.compose.ui.graphics.Path().apply { moveTo(offset.x, offset.y) }
-                                    currentPath = newPath
-                                    pathState.add(newPath)
+                                    currentPath = android.graphics.Path().apply {
+                                        moveTo(offset.x, offset.y)
+                                    }
+                                    paths.add(Pair(currentPath, defaultPaint))
                                 },
                                 onDrag = { change, _ ->
-                                    currentPath?.lineTo(change.position.x, change.position.y)
+                                    currentPath.lineTo(change.position.x, change.position.y)
                                 },
                                 onDragEnd = {
-                                    currentPath = null
+                                    currentPath = android.graphics.Path()
                                 }
                             )
                         }
                 ) {
                     Canvas(modifier = Modifier.fillMaxSize()) {
-                        pathState.forEach { path ->
-                            drawPath(
-                                path = path,
-                                color = Color.Black,
-                                style = androidx.compose.ui.graphics.drawscope.Stroke(
-                                    width = 4.dp.toPx(),
-                                    cap = androidx.compose.ui.graphics.StrokeCap.Round,
-                                    join = androidx.compose.ui.graphics.StrokeJoin.Round
-                                )
-                            )
+                        paths.forEach { (path, paint) ->
+                            drawContext.canvas.nativeCanvas.drawPath(path, paint)
                         }
                     }
                 }
@@ -11365,22 +11441,13 @@ fun SignatureDrawDialog(
         confirmButton = {
             Button(
                 onClick = {
-                    if (pathState.isNotEmpty()) {
-                        val bitmap = Bitmap.createBitmap(400, 180, Bitmap.Config.ARGB_8888)
+                    if (paths.isNotEmpty()) {
+                        val bitmap = Bitmap.createBitmap(800, if (isFullScreen) 800 else 400, Bitmap.Config.ARGB_8888)
                         val canvas = android.graphics.Canvas(bitmap)
                         canvas.drawColor(android.graphics.Color.WHITE)
 
-                        val paint = android.graphics.Paint().apply {
-                            color = android.graphics.Color.BLACK
-                            style = android.graphics.Paint.Style.STROKE
-                            strokeWidth = 6f
-                            strokeCap = android.graphics.Paint.Cap.ROUND
-                            strokeJoin = android.graphics.Paint.Join.ROUND
-                            isAntiAlias = true
-                        }
-
-                        pathState.forEach { composePath ->
-                            canvas.drawPath(composePath.asAndroidPath(), paint)
+                        paths.forEach { (path, paint) ->
+                            canvas.drawPath(path, paint)
                         }
 
                         onSaveSignature(bitmap)

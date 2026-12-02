@@ -88,6 +88,74 @@ class SupabaseStorageSyncManager(
         }
     }
 
+    suspend fun uploadEmployeeSignature(employeeId: String, bitmap: Bitmap): String? {
+        Log.d("SupabaseStorage", "Uploading signature to Supabase for employeeId: $employeeId")
+        try {
+            val employee = repository.allEmployees.first().find { it.id == employeeId || it.employeeNo == employeeId } ?: run {
+                Log.e("SupabaseStorage", "Employee not found for signature upload: $employeeId")
+                return null
+            }
+            val empNo = employee.employeeNo ?: employeeId
+            val safeEmpNo = getSafeFilename(empNo)
+
+            ensureBucketExists()
+
+            // 1. Process Signature Bitmap: convert near-white paper background pixels (R>190, G>190, B>190) to TRANSPARENT
+            val isHardware = android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O && bitmap.config == Bitmap.Config.HARDWARE
+            val softwareBitmap = if (isHardware || !bitmap.isMutable) {
+                bitmap.copy(Bitmap.Config.ARGB_8888, true) ?: bitmap
+            } else {
+                bitmap
+            }
+
+            val width = softwareBitmap.width
+            val height = softwareBitmap.height
+            val mutableBitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+            val canvas = android.graphics.Canvas(mutableBitmap)
+            val paint = android.graphics.Paint()
+            canvas.drawBitmap(softwareBitmap, 0f, 0f, paint)
+
+            val pixels = IntArray(width * height)
+            mutableBitmap.getPixels(pixels, 0, width, 0, 0, width, height)
+
+            for (i in pixels.indices) {
+                val pixel = pixels[i]
+                val r = android.graphics.Color.red(pixel)
+                val g = android.graphics.Color.green(pixel)
+                val b = android.graphics.Color.blue(pixel)
+
+                if (r > 190 && g > 190 && b > 190) {
+                    pixels[i] = android.graphics.Color.TRANSPARENT
+                } else {
+                    pixels[i] = android.graphics.Color.BLACK
+                }
+            }
+
+            mutableBitmap.setPixels(pixels, 0, width, 0, 0, width, height)
+
+            val baos = ByteArrayOutputStream()
+            mutableBitmap.compress(Bitmap.CompressFormat.PNG, 100, baos)
+            val bytes = baos.toByteArray()
+
+            // 2. Upload signature PNG to Supabase Storage - Path: [safeEmpNo]/signature.png
+            val fileName = "$safeEmpNo/signature.png"
+            withContext(kotlinx.coroutines.Dispatchers.IO) {
+                client.storage.from(bucketName).upload(fileName, bytes) { upsert = true }
+            }
+
+            val publicUrl = client.storage.from(bucketName).publicUrl(fileName)
+            Log.d("SupabaseStorage", "Uploaded signature to Supabase storage: $publicUrl")
+
+            val updatedEmp = employee.copy(signatureUri = publicUrl)
+            repository.updateEmployee(updatedEmp)
+
+            return publicUrl
+        } catch (e: Exception) {
+            Log.e("SupabaseStorage", "Signature upload failed: ${e.message}", e)
+            return null
+        }
+    }
+
     private fun processImage(uri: Uri, targetSize: Int): ByteArray? {
         return try {
             context.contentResolver.openInputStream(uri)?.use { inputStream ->

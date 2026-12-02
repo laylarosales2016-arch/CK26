@@ -2,6 +2,7 @@ package com.sam.myapplication.ui
 
 import android.content.ContentResolver
 import android.content.Context
+import android.graphics.Bitmap
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.Uri
@@ -796,6 +797,23 @@ class AttendanceViewModel(
                 onComplete?.invoke(true)
             } catch (e: Exception) {
                 Log.e("AttendanceViewModel", "Photo upload failed: ${e.message}")
+                onComplete?.invoke(false)
+            }
+        }
+    }
+
+    fun uploadSignature(employeeId: String, bitmap: Bitmap, onComplete: ((Boolean) -> Unit)? = null) {
+        viewModelScope.launch {
+            try {
+                // 1. Upload signature PNG to Supabase Storage
+                val publicUrl = supabaseStorage.uploadEmployeeSignature(employeeId, bitmap)
+                
+                // 2. Sync updated employee record to Database
+                uploadEmployeeData(employeeId)
+                
+                onComplete?.invoke(publicUrl != null)
+            } catch (e: Exception) {
+                Log.e("AttendanceViewModel", "Signature upload failed: ${e.message}")
                 onComplete?.invoke(false)
             }
         }
