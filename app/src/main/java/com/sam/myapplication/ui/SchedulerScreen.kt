@@ -810,32 +810,63 @@ fun ScheduleEditDialog(employee: Employee, date: LocalDate, currentSchedule: Emp
         Color(0xFFFF80AB), Color(0xFF90A4AE), Color(0xFF263238)
     )
     AlertDialog(onDismissRequest = onDismiss, title = { Text("Schedule for ${employee.firstName} on ${date.format(DateTimeFormatter.ofPattern("MMM d"))}") }, text = {
-        Column {
-            Text("Select Shift:", fontWeight = FontWeight.Bold)
-            Box(modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
-                OutlinedButton(onClick = { expandedDropdown = true }, modifier = Modifier.fillMaxWidth()) { Text(currentSchedule?.scheduleText ?: "Select Shift"); Icon(Icons.Default.ArrowDropDown, null) }
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Text("Select Shift:", fontWeight = FontWeight.Bold, fontSize = 11.sp)
+            Box(modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
+                OutlinedButton(onClick = { expandedDropdown = true }, modifier = Modifier.fillMaxWidth().height(36.dp), contentPadding = PaddingValues(4.dp)) { Text(currentSchedule?.scheduleText ?: "Select Shift", fontSize = 11.sp); Icon(Icons.Default.ArrowDropDown, null, modifier = Modifier.size(16.dp)) }
                 DropdownMenu(expanded = expandedDropdown, onDismissRequest = { expandedDropdown = false }, modifier = Modifier.fillMaxWidth(0.8f)) {
                     sortedTemplates.forEach { template -> DropdownMenuItem(text = { Text(template.timeRange) }, onClick = { onSave(EmployeeSchedule(employeeId = employee.id, date = date.toString(), scheduleText = template.timeRange, color = template.color ?: selectedColor.toArgb().takeIf { it != Color.Transparent.toArgb() }, fontColor = template.fontColor)); expandedDropdown = false }) }
                 }
             }
-            HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
-            Text("Box Color:", fontWeight = FontWeight.Bold)
-            FlowRow(modifier = Modifier.padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                colors.forEach { color -> Box(modifier = Modifier.size(32.dp).background(color, shape = androidx.compose.foundation.shape.CircleShape).border(if (selectedColor == color) 2.dp else 1.dp, if (selectedColor == color) MaterialTheme.colorScheme.primary else Color.LightGray, shape = androidx.compose.foundation.shape.CircleShape).clickable { selectedColor = color }) }
+            Spacer(Modifier.height(4.dp))
+            Text("Box Color:", fontWeight = FontWeight.Bold, fontSize = 11.sp)
+            FlowRow(modifier = Modifier.padding(vertical = 2.dp), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                colors.forEach { color -> Box(modifier = Modifier.size(24.dp).background(color, shape = androidx.compose.foundation.shape.CircleShape).border(if (selectedColor == color) 2.dp else 1.dp, if (selectedColor == color) MaterialTheme.colorScheme.primary else Color.LightGray, shape = androidx.compose.foundation.shape.CircleShape).clickable { selectedColor = color }) }
             }
-            HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
-            Text("Mini Tag / Superscript:", fontWeight = FontWeight.Bold)
+            Spacer(Modifier.height(4.dp))
+            Text("Mini Tag / Superscript:", fontWeight = FontWeight.Bold, fontSize = 11.sp)
             var superText by remember { mutableStateOf(currentSchedule?.superscript ?: "") }
-            OutlinedTextField(value = superText, onValueChange = { superText = it; if (currentSchedule != null) onSave(currentSchedule.copy(superscript = it)) }, label = { Text("e.g. RTF, DP, CA, DJ, Kiosk, 2nd TC") }, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp), singleLine = true)
-            Row(modifier = Modifier.padding(vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) { listOf("RTF", "DP", "CA", "DJ", "Kiosk", "2nd TC").forEach { tag -> AssistChip(onClick = { superText = tag; if (currentSchedule != null) onSave(currentSchedule.copy(superscript = tag)) else onSave(EmployeeSchedule(employee.id, date.toString(), superscript = tag)) }, label = { Text(tag, fontSize = 10.sp) }) } }
-            HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
-            Text("Quick Tags:", fontWeight = FontWeight.Bold)
-            Row(modifier = Modifier.padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) { listOf("RD", "RRD", "VL", "SL", "SICK", "NS").forEach { tag -> Button(onClick = { onSave(EmployeeSchedule(employee.id, date.toString(), tag = tag)) }, colors = ButtonDefaults.buttonColors(containerColor = when(tag) { "RD", "RRD", "VL" -> Color(0xFF1E88E5); "SICK", "SL" -> Color(0xFFD32F2F); "NS" -> Color(0xFFF57C00); else -> MaterialTheme.colorScheme.primary }), contentPadding = PaddingValues(horizontal = 6.dp, vertical = 4.dp)) { Text(tag, fontSize = 11.sp, fontWeight = FontWeight.Bold) } } }
-            if (currentSchedule != null) {
-                HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
-                Button(onClick = { onPostToDTR(currentSchedule) }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2E7D32)), shape = RoundedCornerShape(8.dp)) { Icon(Icons.Default.Send, null, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text("Post to DTR Terminal") }
+            OutlinedTextField(value = superText, onValueChange = { superText = it; if (currentSchedule != null) onSave(currentSchedule.copy(superscript = it)) }, label = { Text("e.g. RTF, DP, CA, DJ, Kiosk, 2nd TC", fontSize = 9.sp) }, modifier = Modifier.fillMaxWidth().height(50.dp), singleLine = true)
+            FlowRow(modifier = Modifier.padding(vertical = 2.dp), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                listOf("RTF", "DP", "CA", "DJ", "Kiosk", "2nd TC").forEach { tag ->
+                    AssistChip(
+                        onClick = {
+                            superText = tag
+                            if (currentSchedule != null) onSave(currentSchedule.copy(superscript = tag))
+                            else onSave(EmployeeSchedule(employee.id, date.toString(), superscript = tag))
+                        },
+                        label = { Text(tag, fontSize = 9.5.sp, fontWeight = FontWeight.Bold) },
+                        modifier = Modifier.height(28.dp)
+                    )
+                }
             }
-            Button(onClick = { onDismiss(); onPostToDTR(EmployeeSchedule(employee.id, date.toString(), tag = "READOUT")) }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF00ACC1)), shape = RoundedCornerShape(8.dp)) { Icon(Icons.Default.Print, null, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text("Schedule Readout Output") }
+            Spacer(Modifier.height(4.dp))
+            Text("Quick Tags:", fontWeight = FontWeight.Bold, fontSize = 11.sp)
+            FlowRow(modifier = Modifier.padding(vertical = 2.dp), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                listOf("RD", "RRD", "VL", "SL", "SICK", "NS", "OFF", "VACANT").forEach { tag ->
+                    val btnBg = when(tag) {
+                        "RD", "RRD" -> Color(0xFF1E88E5)
+                        "VL", "SL" -> Color(0xFF2E7D32)
+                        "SICK" -> Color(0xFFC62828)
+                        "NS" -> Color(0xFFE65100)
+                        else -> Color(0xFF546E7A)
+                    }
+                    Button(
+                        onClick = { onSave(EmployeeSchedule(employee.id, date.toString(), tag = tag)) },
+                        colors = ButtonDefaults.buttonColors(containerColor = btnBg),
+                        shape = RoundedCornerShape(12.dp),
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+                        modifier = Modifier.height(28.dp)
+                    ) {
+                        Text(tag, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
+                    }
+                }
+            }
+            if (currentSchedule != null) {
+                Spacer(Modifier.height(4.dp))
+                Button(onClick = { onPostToDTR(currentSchedule) }, modifier = Modifier.fillMaxWidth().height(34.dp), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2E7D32)), shape = RoundedCornerShape(6.dp), contentPadding = PaddingValues(2.dp)) { Icon(Icons.Default.Send, null, modifier = Modifier.size(14.dp)); Spacer(Modifier.width(4.dp)); Text("Post to DTR", fontSize = 11.sp) }
+            }
+            Button(onClick = { onDismiss(); onPostToDTR(EmployeeSchedule(employee.id, date.toString(), tag = "READOUT")) }, modifier = Modifier.fillMaxWidth().padding(top = 4.dp).height(34.dp), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF00ACC1)), shape = RoundedCornerShape(6.dp), contentPadding = PaddingValues(2.dp)) { Icon(Icons.Default.Print, null, modifier = Modifier.size(14.dp)); Spacer(Modifier.width(4.dp)); Text("Schedule Readout", fontSize = 11.sp) }
         }
     }, confirmButton = { TextButton(onClick = { if (currentSchedule != null && selectedColor.toArgb() != currentSchedule.color) onSave(currentSchedule.copy(color = selectedColor.toArgb().takeIf { it != Color.Transparent.toArgb() })); onDismiss() }) { Text("Apply Color") } }, dismissButton = { if (currentSchedule != null) TextButton(onClick = { onDelete(currentSchedule) }) { Text("Clear", color = MaterialTheme.colorScheme.error) } } )
 }

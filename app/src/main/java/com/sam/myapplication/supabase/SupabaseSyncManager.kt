@@ -1223,4 +1223,18 @@ class SupabaseSyncManager(
             Log.e("SupabaseSyncManager", "Failed to delete COD report from Supabase: ${e.message}")
         }
     }
+
+    suspend fun fetchCoffeeBreaksForDate(dateStr: String): List<CoffeeBreakRecord> {
+        return try {
+            client.postgrest["coffee_breaks"]
+                .select {
+                    filter {
+                        eq("date", dateStr)
+                    }
+                }.decodeList<CoffeeBreakRecord>()
+        } catch (e: Exception) {
+            Log.e("SupabaseSync", "Error fetching coffee breaks for date $dateStr", e)
+            emptyList()
+        }
+    }
 }

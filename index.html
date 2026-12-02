@@ -9,6 +9,7 @@
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
     <script>
         const SUPABASE_URL = 'https://uhmjgnwpzsemksxcjpiz.supabase.co';
         const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InVobWpnbndwenNlbWtzeGNqcGl6Iiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImlhdCI6MTc3ODMyNDU2NCwiZXhwIjoyMDkzOTAwNTY0fQ.SVdNjQlocvBEwwxl2K_7BMT94vUq5fkNRev65fXrvyc';
@@ -1417,7 +1418,7 @@
             <div class="flex items-center gap-2">
                 <div class="flex items-center gap-1.5 bg-space-950 border border-white/10 rounded-xl px-3 py-1.5 text-xs text-slate-300">
                     <span class="text-[9px] font-bold text-amber-400 uppercase tracking-widest">Sheet Date:</span>
-                    <input type="date" id="breaklist-date" onchange="renderBreaklistSheet()" class="bg-transparent text-white font-mono text-xs outline-none cursor-pointer">
+                    <input type="date" id="breaklist-date" onchange="onBreaklistDateChange()" class="bg-transparent text-white font-mono text-xs outline-none cursor-pointer">
                 </div>
                 <button onclick="printBreaklistSheet()" class="bg-amber-500 text-space-950 px-4 py-2 rounded-xl font-black text-xs uppercase tracking-widest hover:bg-amber-400 transition-all flex items-center gap-1.5 shadow-lg shadow-amber-500/10">
                     <i class="fa-solid fa-print text-xs"></i> Print Breaklist
@@ -4254,6 +4255,13 @@
         return start;
     }
 
+    let selectedUnitFilter = 'KITCHEN';
+
+    function setSchedulerUnitFilter(unit) {
+        selectedUnitFilter = unit;
+        renderScheduler(document.getElementById('attendance-list'));
+    }
+
     function getISOStr(date) {
         return date.getFullYear() + '-' + String(date.getMonth() + 1).padStart(2, '0') + '-' + String(date.getDate()).padStart(2, '0');
     }
@@ -4284,7 +4292,12 @@
                     <button onclick="changeSchedWeek(1)" class="w-8 h-8 md:w-10 md:h-10 rounded-xl bg-space-950/50 border border-white/10 flex items-center justify-center text-cyan-400 hover:bg-cyan-500/20"><i class="fa-solid fa-chevron-right text-xs"></i></button>
                 </div>
                 <div class="flex flex-wrap items-center justify-center gap-2">
-                    ${isAdmin ? `<button onclick="window.openAddPersonnelToSched()" class="bg-emerald-500/20 border border-emerald-500/30 text-emerald-400 px-3 py-1.5 rounded-lg font-black text-[8px] uppercase tracking-widest hover:bg-emerald-500/30"><i class="fa-solid fa-user-plus mr-1"></i> Add Personnel</button><button onclick="openScanScheduleModal()" class="bg-cyan-500/20 border border-cyan-500/30 text-cyan-400 px-3 py-1.5 rounded-lg font-black text-[8px] uppercase tracking-widest hover:bg-cyan-500/30"><i class="fa-solid fa-camera-retro mr-1"></i> Scan Sched Photo</button>` : ''}
+                    <div class="flex items-center gap-1 bg-space-950 p-1 rounded-xl border border-white/10">
+                        <button onclick="setSchedulerUnitFilter('KITCHEN')" class="px-2.5 py-1 rounded-lg text-[9px] font-black uppercase transition-all ${selectedUnitFilter==='KITCHEN' ? 'bg-amber-500 text-space-950 shadow-md' : 'text-slate-400 hover:text-white'}">🍳 Kitchen</button>
+                        <button onclick="setSchedulerUnitFilter('DINING')" class="px-2.5 py-1 rounded-lg text-[9px] font-black uppercase transition-all ${selectedUnitFilter==='DINING' ? 'bg-cyan-500 text-space-950 shadow-md' : 'text-slate-400 hover:text-white'}">🍽️ Dining</button>
+                        <button onclick="setSchedulerUnitFilter('ALL')" class="px-2.5 py-1 rounded-lg text-[9px] font-black uppercase transition-all ${selectedUnitFilter==='ALL' ? 'bg-emerald-500 text-space-950 shadow-md' : 'text-slate-400 hover:text-white'}">🏢 All</button>
+                    </div>
+                    ${isAdmin ? `<button onclick="window.openAddPersonnelToSched()" class="bg-emerald-500/20 border border-emerald-500/30 text-emerald-400 px-3 py-1.5 rounded-lg font-black text-[8px] uppercase tracking-widest hover:bg-emerald-500/30"><i class="fa-solid fa-user-plus mr-1"></i> Add Personnel</button>` : ''}
                     <button onclick="window.toggleSchedulerOrder()" class="bg-space-950/50 border border-white/10 text-cyan-400 px-3 py-1.5 rounded-lg font-black text-[8px] uppercase tracking-widest hover:bg-cyan-500/20">${showSchedulerOrder ? 'Hide Rank' : 'Show Rank'}</button><button onclick="openBreaklistModal()" class="bg-amber-500/20 border border-amber-500/30 text-amber-300 px-3 py-1.5 rounded-lg font-black text-[8px] uppercase tracking-widest hover:bg-amber-500/30 transition-all"><i class="fa-solid fa-list-check mr-1"></i> Breaklist</button>
                     <div class="flex gap-1 md:gap-2">
                         ${dayNames.map(function(name, i) {
@@ -4467,15 +4480,23 @@
         };
 
         try {
-            // Render sections
-            html += renderUnit("Dining Unit", diningPositions, "#E0F7FA", "#006064");
-            html += renderUnit("Kitchen Unit", kitchenPositions, "#FFF3E0", "#E65100");
+            // Render sections based on selectedUnitFilter
+            if (selectedUnitFilter === 'DINING' || selectedUnitFilter === 'ALL') {
+                html += renderUnit("Dining Unit", diningPositions, "#E0F7FA", "#006064");
+            }
+            if (selectedUnitFilter === 'KITCHEN' || selectedUnitFilter === 'ALL') {
+                html += renderUnit("Kitchen Unit", kitchenPositions, "#FFF3E0", "#E65100");
+            }
 
-            // Render remaining positions
-            const otherPositions = Object.keys(grouped).filter(function(p) {
-                return !diningPositions.includes(p) && !kitchenPositions.includes(p);
-            });
-            html += renderUnit("Management / Support", otherPositions, "#F5F5F5", "#333333");
+            // Render remaining positions if ALL is selected
+            if (selectedUnitFilter === 'ALL') {
+                const otherPositions = Object.keys(grouped).filter(function(p) {
+                    return !diningPositions.includes(p) && !kitchenPositions.includes(p);
+                });
+                if (otherPositions.length > 0) {
+                    html += renderUnit("Management / Support", otherPositions, "#F5F5F5", "#333333");
+                }
+            }
 
             container.innerHTML = html + `</tbody></table></div>`;
         } catch (e) {
@@ -5549,13 +5570,586 @@
         } catch (err) { alert("Purge Error: " + err.message); }
     }
 
-    // --- SCHEDULE OCR PHOTO SCANNER HANDLERS ---
+    // --- SCHEDULE OCR PHOTO & EXCEL SCANNER HANDLERS ---
     function openScanScheduleModal() {
         document.getElementById('scan-schedule-modal').classList.remove('hidden');
     }
 
     function closeScanScheduleModal() {
         document.getElementById('scan-schedule-modal').classList.add('hidden');
+    }
+
+    let DEFAULT_GSHEET_URL = 'https://docs.google.com/spreadsheets/d/18kUyOet26H_eKMFJpyP1EGt__eUrb2uasYwc9ICN_TY/edit?gid=1324346249#gid=1324346249';
+
+    async function fetchLiveGoogleSheetSchedule() {
+        const inputUrl = prompt("Enter or confirm your Google Sheet Schedule URL:", DEFAULT_GSHEET_URL);
+        if (!inputUrl) return;
+
+        DEFAULT_GSHEET_URL = inputUrl;
+        openScanScheduleModal();
+
+        await loadAliasMemoryMap();
+
+        const progressBox = document.getElementById('scan-sched-progress');
+        const statusText = document.getElementById('scan-sched-status');
+        const previewContainer = document.getElementById('scan-sched-preview-container');
+
+        progressBox.classList.remove('hidden');
+        previewContainer.classList.add('hidden');
+        statusText.innerText = "Connecting to Google Sheet & fetching live table data...";
+
+        try {
+            const matchId = inputUrl.match(/\/d\/([a-zA-Z0-9-_]+)/);
+            if (!matchId) throw new Error("Invalid Google Sheets URL format.");
+            const sheetId = matchId[1];
+
+            let gidParam = '1324346249';
+            const matchGid = inputUrl.match(/gid=([0-9]+)/);
+            if (matchGid) gidParam = matchGid[1];
+
+            window.handleGsheetResponse = function(response) {
+                try {
+                    if (!response || !response.table) {
+                        throw new Error("Invalid Google Sheet response structure. Please verify sheet sharing is set to 'Anyone with link can view'.");
+                    }
+
+                    const table = response.table;
+                    const resultRows = parseGsheetTableForWeek(table);
+                    extractedScannedRows = resultRows;
+
+                    progressBox.classList.add('hidden');
+
+                    if (resultRows.length === 0) {
+                        alert(`No personnel schedules found in Google Sheet matching week of ${getISOStr(getStartOfWeek(currentSchedDate))}. Please verify the spreadsheet tab contains date headers for that week.`);
+                        return;
+                    }
+
+                    window.extractedTargetWeekIso = getISOStr(getStartOfWeek(currentSchedDate));
+                    document.getElementById('scan-sched-matched-count').innerText = `Live-Fetched ${resultRows.length} Personnel Schedules from Google Sheet`;
+                    document.getElementById('scan-sched-detected-week').innerText = `Week Date: ${window.extractedTargetWeekIso}`;
+
+                    renderGsheetPreviewList(resultRows);
+
+                } catch(err) {
+                    progressBox.classList.add('hidden');
+                    alert("Google Sheet Live Sync Error: " + err.message);
+                }
+            };
+
+            const oldScript = document.getElementById('gsheet-jsonp-script');
+            if (oldScript) oldScript.remove();
+
+            const script = document.createElement('script');
+            script.id = 'gsheet-jsonp-script';
+            script.src = `https://docs.google.com/spreadsheets/d/${sheetId}/gviz/tq?tqx=responseHandler:handleGsheetResponse&gid=${gidParam}`;
+            script.onerror = function() {
+                progressBox.classList.add('hidden');
+                alert("Google Sheet Live Sync Error: Could not connect to Google Sheet. Please check that sharing is set to 'Anyone with the link can view'.");
+            };
+            document.head.appendChild(script);
+
+        } catch (err) {
+            progressBox.classList.add('hidden');
+            alert("Google Sheet Live Sync Error: " + err.message);
+        }
+    }
+
+    function renderGsheetPreviewList(resultRows) {
+        const previewContainer = document.getElementById('scan-sched-preview-container');
+        const previewList = document.getElementById('scan-sched-preview-list');
+        const activeEmps = (employees || []).filter(e => (e.position || '').toLowerCase() !== 'excrew');
+
+        let html = '';
+        resultRows.forEach((row, rowIdx) => {
+            const dayLabels = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+            let shiftsPillsHtml = '';
+            for(let d=0; d<7; d++) {
+                const shiftVal = row.shiftsByDay[d] || '—';
+                shiftsPillsHtml += `<div class="text-center p-1 rounded bg-space-950 border border-white/5"><span class="block text-[7px] text-space-400 uppercase">${dayLabels[d]}</span><span class="font-black text-[10px] ${shiftVal !== '—' ? 'text-cyan-300' : 'text-slate-600'}">${shiftVal}</span></div>`;
+            }
+
+            html += `
+                <div class="bg-space-900 p-3 rounded-2xl border border-white/10 space-y-2">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-white/5 pb-2">
+                        <div>
+                            <span class="text-[9px] font-bold text-space-400 uppercase tracking-widest block">Google Sheet Personnel: "${row.scannedName}"</span>
+                        </div>
+                        <div class="flex items-center gap-1.5">
+                            <span class="text-[9px] font-bold text-cyan-400 uppercase">Assign To:</span>
+                            <select onchange="updateScannedRowEmp(${rowIdx}, this.value)" class="bg-space-950 border border-cyan-500/30 text-white text-xs font-bold rounded-lg px-2.5 py-1.5 outline-none focus:ring-1 focus:ring-cyan-500">
+                                <option value="">⚠️ Assign Person...</option>
+                                ${activeEmps.map(e => `
+                                    <option value="${e.employee_no}" ${row.matchedEmpNo === e.employee_no ? 'selected' : ''}>
+                                        ${e.first_name} ${e.last_name || ''} (${e.position || 'Crew'})
+                                    </option>
+                                `).join('')}
+                            </select>
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-7 gap-1">
+                        ${shiftsPillsHtml}
+                    </div>
+                </div>`;
+        });
+        previewList.innerHTML = html;
+        previewContainer.classList.remove('hidden');
+    }
+
+    function parseGsheetTableForWeek(table) {
+        const activeEmps = (employees || []).filter(e => (e.position || '').toLowerCase() !== 'excrew');
+        const startOfWeek = getStartOfWeek(currentSchedDate);
+        const weekDaysIso = [];
+        for(let i=0; i<7; i++) {
+            const d = new Date(startOfWeek);
+            d.setDate(startOfWeek.getDate() + i);
+            weekDaysIso.push(getISOStr(d));
+        }
+
+        const rows = table.rows || [];
+        if (rows.length === 0) return [];
+
+        let dateColMap = {};
+
+        rows.forEach((r) => {
+            const cList = r.c || [];
+            cList.forEach((cell, cIdx) => {
+                if (!cell) return;
+                const valStr = String(cell.f || cell.v || '').trim().toLowerCase();
+
+                weekDaysIso.forEach((targetIso, dayIdx) => {
+                    const targetObj = new Date(targetIso + 'T00:00:00');
+                    const monthName = targetObj.toLocaleString('en-US', { month: 'long' }).toLowerCase();
+                    const shortMonth = targetObj.toLocaleString('en-US', { month: 'short' }).toLowerCase();
+                    const dayNum = targetObj.getDate();
+
+                    if (
+                        valStr.includes(targetIso) ||
+                        (valStr.includes(monthName) && valStr.includes(String(dayNum))) ||
+                        (valStr.includes(shortMonth) && valStr.includes(String(dayNum))) ||
+                        valStr.includes(`${targetObj.getMonth()+1}/${dayNum}`) ||
+                        valStr.includes(`${dayNum}/${targetObj.getMonth()+1}`)
+                    ) {
+                        dateColMap[cIdx] = dayIdx;
+                    }
+                });
+            });
+        });
+
+        if (Object.keys(dateColMap).length === 0) {
+            const dayNames = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'];
+            rows.forEach((r) => {
+                const cList = r.c || [];
+                cList.forEach((cell, cIdx) => {
+                    if (!cell) return;
+                    const valStr = String(cell.f || cell.v || '').trim().toLowerCase();
+                    dayNames.forEach((dName, dIdx) => {
+                        if (valStr.includes(dName)) {
+                            dateColMap[cIdx] = dIdx;
+                        }
+                    });
+                });
+            });
+        }
+
+        if (Object.keys(dateColMap).length === 0) {
+            for (let d = 0; d < 7; d++) dateColMap[d + 1] = d;
+        }
+
+        const targetCols = Object.keys(dateColMap).map(Number);
+        const extractedRows = [];
+
+        rows.forEach(r => {
+            const cList = r.c || [];
+            let nameCell = String(cList[0]?.f || cList[0]?.v || cList[1]?.f || cList[1]?.v || '').trim();
+            if (!nameCell) return;
+
+            if (/^(REGULARS|ASSEMBLER|FRYMAN|NOODLES|BACKUP|MONDAY|TUESDAY|WEDNESDAY|THURSDAY|FRIDAY|SATURDAY|SUNDAY|DATE|ID|POSITION|KITCHEN|UNIT|CK|SCHEDULER|DINING|CASHIER)/i.test(nameCell)) {
+                return;
+            }
+
+            const shiftsByDay = {};
+            let hasShifts = false;
+
+            targetCols.forEach(cIdx => {
+                const dayIdx = dateColMap[cIdx];
+                const cell = cList[cIdx];
+                const rawVal = String(cell?.f || cell?.v || '').trim();
+
+                if (rawVal && dayIdx !== undefined && dayIdx >= 0 && dayIdx <= 6) {
+                    const cleanCode = cleanAndExtractShiftCodeWeb(rawVal);
+                    if (cleanCode) {
+                        shiftsByDay[dayIdx] = cleanCode;
+                        hasShifts = true;
+                    }
+                }
+            });
+
+            if (hasShifts) {
+                const cleanScannedName = nameCell
+                    .replace(/\b(SO|ASSEMBLER|DISPATCH|FRYMAN|NOODLES|BACKUP|REGULARS|CREW|SC|AKL)\b/gi, '')
+                    .replace(/[^a-zA-Z\s]/g, '')
+                    .replace(/\s+/g, ' ')
+                    .trim() || nameCell;
+
+                const lineLow = cleanScannedName.toLowerCase().trim();
+
+                let matchedEmp = null;
+                const rememberedEmpNo = aliasMemoryMap[lineLow];
+                if (rememberedEmpNo) {
+                    matchedEmp = activeEmps.find(e => e.employee_no === rememberedEmpNo);
+                }
+
+                if (!matchedEmp) {
+                    matchedEmp = activeEmps.find(e => {
+                        const fn = (e.first_name || '').toLowerCase();
+                        const ln = (e.last_name || '').toLowerCase();
+                        return (fn.length >= 3 && lineLow.includes(fn)) ||
+                               (ln.length >= 3 && lineLow.includes(ln)) ||
+                               (lineLow.includes('arwin') && fn.includes('arwin')) ||
+                               (lineLow.includes('angie') && fn.includes('angelica')) ||
+                               (lineLow.includes('jep') && (fn.includes('mirwin') || fn.includes('jep'))) ||
+                               (lineLow.includes('clarence') && (fn.includes('john') || fn.includes('clarence'))) ||
+                               (lineLow.includes('kevin') && (fn.includes('mark') || fn.includes('kevin'))) ||
+                               (lineLow.includes('anthony') && (fn.includes('anthony') || ln.includes('anthony'))) ||
+                               (lineLow.includes('elein') && (fn.includes('ellaine') || fn.includes('elein')));
+                    });
+                }
+
+                extractedRows.push({
+                    scannedName: cleanScannedName,
+                    matchedEmpNo: matchedEmp ? matchedEmp.employee_no : null,
+                    shiftsByDay: shiftsByDay
+                });
+            }
+        });
+
+        return extractedRows;
+    }
+
+    function parseCsvTextForWeek(csvText, weekDaysIso) {
+        if (!csvText || !csvText.trim()) return [];
+
+        const activeEmps = (employees || []).filter(e => (e.position || '').toLowerCase() !== 'excrew');
+        const extractedRows = [];
+
+        const rawLines = csvText.split('\n').map(l => l.trim()).filter(l => l.length > 0);
+        if (rawLines.length === 0) return [];
+
+        let dateColMap = {};
+
+        rawLines.forEach((line) => {
+            const cells = line.split(/,(?=(?:[^\"]*\"[^\"]*\")*[^\"]*$)/).map(c => c.replace(/^"|"$/g, '').trim());
+            cells.forEach((cellVal, cIdx) => {
+                if (!cellVal) return;
+                const cellLow = cellVal.toLowerCase();
+
+                weekDaysIso.forEach((targetIso, dayIdx) => {
+                    const targetObj = new Date(targetIso + 'T00:00:00');
+                    const monthName = targetObj.toLocaleString('en-US', { month: 'long' }).toLowerCase();
+                    const shortMonth = targetObj.toLocaleString('en-US', { month: 'short' }).toLowerCase();
+                    const dayNum = targetObj.getDate();
+
+                    if (
+                        cellLow.includes(targetIso) ||
+                        (cellLow.includes(monthName) && cellLow.includes(String(dayNum))) ||
+                        (cellLow.includes(shortMonth) && cellLow.includes(String(dayNum))) ||
+                        cellLow.includes(`${targetObj.getMonth()+1}/${dayNum}`) ||
+                        cellLow.includes(`${dayNum}/${targetObj.getMonth()+1}`)
+                    ) {
+                        dateColMap[cIdx] = dayIdx;
+                    }
+                });
+            });
+        });
+
+        if (Object.keys(dateColMap).length === 0) {
+            const dayNames = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'];
+            rawLines.forEach((line) => {
+                const cells = line.split(/,(?=(?:[^\"]*\"[^\"]*\")*[^\"]*$)/).map(c => c.replace(/^"|"$/g, '').trim());
+                cells.forEach((cellVal, cIdx) => {
+                    if (!cellVal) return;
+                    const cellLow = cellVal.toLowerCase();
+                    dayNames.forEach((dName, dIdx) => {
+                        if (cellLow.includes(dName)) {
+                            dateColMap[cIdx] = dIdx;
+                        }
+                    });
+                });
+            });
+        }
+
+        if (Object.keys(dateColMap).length === 0) {
+            for (let d = 0; d < 7; d++) {
+                dateColMap[d + 1] = d;
+            }
+        }
+
+        const targetCols = Object.keys(dateColMap).map(Number);
+
+        rawLines.forEach(line => {
+            const cells = line.split(/,(?=(?:[^\"]*\"[^\"]*\")*[^\"]*$)/).map(c => c.replace(/^"|"$/g, '').trim());
+            let nameCell = String(cells[0] || cells[1] || '').trim();
+            if (!nameCell) return;
+
+            if (/^(REGULARS|ASSEMBLER|FRYMAN|NOODLES|BACKUP|MONDAY|TUESDAY|WEDNESDAY|THURSDAY|FRIDAY|SATURDAY|SUNDAY|DATE|ID|POSITION|KITCHEN|UNIT|CK|SCHEDULER)/i.test(nameCell)) {
+                return;
+            }
+
+            const shiftsByDay = {};
+            let hasShifts = false;
+
+            targetCols.forEach(cIdx => {
+                const dayIdx = dateColMap[cIdx];
+                const rawVal = String(cells[cIdx] || '').trim();
+                if (rawVal && dayIdx !== undefined && dayIdx >= 0 && dayIdx <= 6) {
+                    const cleanCode = cleanAndExtractShiftCodeWeb(rawVal);
+                    if (cleanCode) {
+                        shiftsByDay[dayIdx] = cleanCode;
+                        hasShifts = true;
+                    }
+                }
+            });
+
+            if (hasShifts) {
+                const cleanScannedName = nameCell
+                    .replace(/\b(SO|ASSEMBLER|DISPATCH|FRYMAN|NOODLES|BACKUP|REGULARS|CREW|SC|AKL)\b/gi, '')
+                    .replace(/[^a-zA-Z\s]/g, '')
+                    .replace(/\s+/g, ' ')
+                    .trim() || nameCell;
+
+                const lineLow = cleanScannedName.toLowerCase().trim();
+
+                let matchedEmp = null;
+                const rememberedEmpNo = aliasMemoryMap[lineLow];
+                if (rememberedEmpNo) {
+                    matchedEmp = activeEmps.find(e => e.employee_no === rememberedEmpNo);
+                }
+
+                if (!matchedEmp) {
+                    matchedEmp = activeEmps.find(e => {
+                        const fn = (e.first_name || '').toLowerCase();
+                        const ln = (e.last_name || '').toLowerCase();
+                        return (fn.length >= 3 && lineLow.includes(fn)) ||
+                               (ln.length >= 3 && lineLow.includes(ln)) ||
+                               (lineLow.includes('arwin') && fn.includes('arwin')) ||
+                               (lineLow.includes('angie') && fn.includes('angelica')) ||
+                               (lineLow.includes('jep') && (fn.includes('mirwin') || fn.includes('jep'))) ||
+                               (lineLow.includes('clarence') && (fn.includes('john') || fn.includes('clarence'))) ||
+                               (lineLow.includes('kevin') && (fn.includes('mark') || fn.includes('kevin'))) ||
+                               (lineLow.includes('anthony') && (fn.includes('anthony') || ln.includes('anthony'))) ||
+                               (lineLow.includes('elein') && (fn.includes('ellaine') || fn.includes('elein')));
+                    });
+                }
+
+                extractedRows.push({
+                    scannedName: cleanScannedName,
+                    matchedEmpNo: matchedEmp ? matchedEmp.employee_no : null,
+                    shiftsByDay: shiftsByDay
+                });
+            }
+        });
+
+        return extractedRows;
+    }
+
+    async function processScheduleExcelUpload(event) {
+        const file = event.target.files[0];
+        if (!file) return;
+
+        openScanScheduleModal();
+
+        await loadAliasMemoryMap();
+
+        const progressBox = document.getElementById('scan-sched-progress');
+        const statusText = document.getElementById('scan-sched-status');
+        const previewContainer = document.getElementById('scan-sched-preview-container');
+        const previewList = document.getElementById('scan-sched-preview-list');
+
+        progressBox.classList.remove('hidden');
+        previewContainer.classList.add('hidden');
+        statusText.innerText = "Parsing Excel workbook sheets...";
+
+        try {
+            if (typeof XLSX === 'undefined') {
+                throw new Error("SheetJS Excel library loading. Please check network connection.");
+            }
+
+            const data = await file.arrayBuffer();
+            const workbook = XLSX.read(data, { type: 'array', cellDates: true });
+
+            statusText.innerText = "Searching for current week dates in sheets...";
+
+            const startOfWeek = getStartOfWeek(currentSchedDate);
+            const weekDaysIso = [];
+            for(let i=0; i<7; i++) {
+                const d = new Date(startOfWeek);
+                d.setDate(startOfWeek.getDate() + i);
+                weekDaysIso.push(getISOStr(d));
+            }
+
+            const resultRows = parseExcelWorkbookForWeek(workbook, weekDaysIso);
+            extractedScannedRows = resultRows;
+
+            progressBox.classList.add('hidden');
+
+            if (resultRows.length === 0) {
+                alert(`No personnel schedules found in Excel matching week of ${weekDaysIso[0]}. Please verify the spreadsheet contains date headers for that week.`);
+                return;
+            }
+
+            document.getElementById('scan-sched-matched-count').innerText = `Imported ${resultRows.length} Personnel Schedules from Excel`;
+            document.getElementById('scan-sched-detected-week').innerText = `Week Date: ${weekDaysIso[0]}`;
+
+            const activeEmps = (employees || []).filter(e => (e.position || '').toLowerCase() !== 'excrew');
+
+            let html = '';
+            resultRows.forEach((row, rowIdx) => {
+                const dayLabels = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+                let shiftsPillsHtml = '';
+                for(let d=0; d<7; d++) {
+                    const shiftVal = row.shiftsByDay[d] || '—';
+                    shiftsPillsHtml += `<div class="text-center p-1 rounded bg-space-950 border border-white/5"><span class="block text-[7px] text-space-400 uppercase">${dayLabels[d]}</span><span class="font-black text-[10px] ${shiftVal !== '—' ? 'text-cyan-300' : 'text-slate-600'}">${shiftVal}</span></div>`;
+                }
+
+                html += `
+                    <div class="bg-space-900 p-3 rounded-2xl border border-white/10 space-y-2">
+                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-white/5 pb-2">
+                            <div>
+                                <span class="text-[9px] font-bold text-space-400 uppercase tracking-widest block">Excel Personnel: "${row.scannedName}"</span>
+                            </div>
+                            <div class="flex items-center gap-1.5">
+                                <span class="text-[9px] font-bold text-cyan-400 uppercase">Assign To:</span>
+                                <select onchange="updateScannedRowEmp(${rowIdx}, this.value)" class="bg-space-950 border border-cyan-500/30 text-white text-xs font-bold rounded-lg px-2.5 py-1.5 outline-none focus:ring-1 focus:ring-cyan-500">
+                                    <option value="">⚠️ Assign Person...</option>
+                                    ${activeEmps.map(e => `
+                                        <option value="${e.employee_no}" ${row.matchedEmpNo === e.employee_no ? 'selected' : ''}>
+                                            ${e.first_name} ${e.last_name || ''} (${e.position || 'Crew'})
+                                        </option>
+                                    `).join('')}
+                                </select>
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-7 gap-1">
+                            ${shiftsPillsHtml}
+                        </div>
+                    </div>`;
+            });
+            previewList.innerHTML = html;
+            previewContainer.classList.remove('hidden');
+
+        } catch (err) {
+            progressBox.classList.add('hidden');
+            alert("Excel Import Error: " + err.message);
+        }
+    }
+
+    function parseExcelWorkbookForWeek(workbook, weekDaysIso) {
+        const activeEmps = (employees || []).filter(e => (e.position || '').toLowerCase() !== 'excrew');
+        const extractedRows = [];
+
+        workbook.SheetNames.forEach(sheetName => {
+            const sheet = workbook.Sheets[sheetName];
+            if (!sheet) return;
+
+            const jsonRows = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '' });
+            if (!jsonRows || jsonRows.length === 0) return;
+
+            let dateColMap = {};
+
+            jsonRows.forEach((r) => {
+                r.forEach((cellVal, cIdx) => {
+                    if (!cellVal) return;
+                    let cellStr = '';
+                    if (cellVal instanceof Date) {
+                        cellStr = getISOStr(cellVal);
+                    } else {
+                        cellStr = String(cellVal).trim().toLowerCase();
+                    }
+
+                    weekDaysIso.forEach((targetIso, dayIdx) => {
+                        const targetObj = new Date(targetIso + 'T00:00:00');
+                        const monthName = targetObj.toLocaleString('en-US', { month: 'long' }).toLowerCase();
+                        const shortMonth = targetObj.toLocaleString('en-US', { month: 'short' }).toLowerCase();
+                        const dayNum = targetObj.getDate();
+
+                        if (
+                            cellStr.includes(targetIso) ||
+                            (cellStr.includes(monthName) && cellStr.includes(String(dayNum))) ||
+                            (cellStr.includes(shortMonth) && cellStr.includes(String(dayNum)))
+                        ) {
+                            dateColMap[cIdx] = dayIdx;
+                        }
+                    });
+                });
+            });
+
+            const targetCols = Object.keys(dateColMap).map(Number);
+            if (targetCols.length === 0) return;
+
+            jsonRows.forEach(r => {
+                const nameCell = String(r[0] || r[1] || '').trim();
+                if (!nameCell) return;
+
+                if (/^(REGULARS|ASSEMBLER|FRYMAN|NOODLES|BACKUP|MONDAY|TUESDAY|WEDNESDAY|THURSDAY|FRIDAY|SATURDAY|SUNDAY|DATE|ID|POSITION|KITCHEN|UNIT)/i.test(nameCell)) {
+                    return;
+                }
+
+                const shiftsByDay = {};
+                let hasShifts = false;
+
+                targetCols.forEach(cIdx => {
+                    const dayIdx = dateColMap[cIdx];
+                    const rawVal = String(r[cIdx] || '').trim();
+                    if (rawVal) {
+                        const cleanCode = cleanAndExtractShiftCodeWeb(rawVal);
+                        if (cleanCode) {
+                            shiftsByDay[dayIdx] = cleanCode;
+                            hasShifts = true;
+                        }
+                    }
+                });
+
+                if (hasShifts) {
+                    const cleanScannedName = nameCell
+                        .replace(/\b(SO|ASSEMBLER|DISPATCH|FRYMAN|NOODLES|BACKUP|REGULARS|CREW|SC|AKL)\b/gi, '')
+                        .replace(/[^a-zA-Z\s]/g, '')
+                        .replace(/\s+/g, ' ')
+                        .trim() || nameCell;
+
+                    const lineLow = cleanScannedName.toLowerCase().trim();
+
+                    let matchedEmp = null;
+                    const rememberedEmpNo = aliasMemoryMap[lineLow];
+                    if (rememberedEmpNo) {
+                        matchedEmp = activeEmps.find(e => e.employee_no === rememberedEmpNo);
+                    }
+
+                    if (!matchedEmp) {
+                        matchedEmp = activeEmps.find(e => {
+                            const fn = (e.first_name || '').toLowerCase();
+                            const ln = (e.last_name || '').toLowerCase();
+                            return (fn.length >= 3 && lineLow.includes(fn)) ||
+                                   (ln.length >= 3 && lineLow.includes(ln)) ||
+                                   (lineLow.includes('arwin') && fn.includes('arwin')) ||
+                                   (lineLow.includes('angie') && fn.includes('angelica')) ||
+                                   (lineLow.includes('jep') && (fn.includes('mirwin') || fn.includes('jep'))) ||
+                                   (lineLow.includes('clarence') && (fn.includes('john') || fn.includes('clarence'))) ||
+                                   (lineLow.includes('kevin') && (fn.includes('mark') || fn.includes('kevin'))) ||
+                                   (lineLow.includes('anthony') && (fn.includes('anthony') || ln.includes('anthony'))) ||
+                                   (lineLow.includes('elein') && (fn.includes('ellaine') || fn.includes('elein')));
+                        });
+                    }
+
+                    extractedRows.push({
+                        scannedName: cleanScannedName,
+                        matchedEmpNo: matchedEmp ? matchedEmp.employee_no : null,
+                        shiftsByDay: shiftsByDay
+                    });
+                }
+            });
+        });
+
+        return extractedRows;
     }
 
     let extractedScannedRows = [];
@@ -5691,6 +6285,30 @@
         }
     }
 
+    function cleanAndExtractShiftCodeWeb(rawStr) {
+        if (!rawStr) return null;
+        let clean = String(rawStr).trim().toUpperCase()
+            .replace(/\s*AM/gi, '')
+            .replace(/\s*PM/gi, '')
+            .replace(/8-S/g, '8-5')
+            .replace(/I-10/g, '1-10')
+            .replace(/O-7/g, '10-7')
+            .replace(/I0-I0/g, '10-10')
+            .replace(/II-7/g, '11-7')
+            .replace(/I2-9/g, '12-9');
+
+        const m = clean.match(/(\d{1,2}\s*[-\u2013\u2014\.\:/\s]+\s*\d{1,2})|(\bRD\b|\bRRD\b|\bSICK\b|\bVL\b|\bSL\b|\bNS\b|\bOFF\b|\bVACANT\b)/i);
+        if (m) {
+            const matchedStr = m[0].toUpperCase();
+            const rangeMatch = matchedStr.match(/(\d{1,2})\s*[-\u2013\u2014\.\:/\s]+\s*(\d{1,2})/);
+            if (rangeMatch) {
+                return `${rangeMatch[1]}-${rangeMatch[2]}`;
+            }
+            return matchedStr;
+        }
+        return null;
+    }
+
     function parseScheduleOcrWordBoxes(words) {
         if (!words || words.length === 0) return [];
 
@@ -5700,7 +6318,7 @@
             const yCenter = (w.bbox.y0 + w.bbox.y1) / 2;
             const xLeft = w.bbox.x0;
 
-            let row = rowsMap.find(r => Math.abs(r.yCenter - yCenter) < 25);
+            let row = rowsMap.find(r => Math.abs(r.yCenter - yCenter) < 34);
             if (!row) {
                 row = { yCenter: yCenter, words: [] };
                 rowsMap.push(row);
@@ -5728,7 +6346,7 @@
         let allShiftX = [];
         rowsMap.forEach(r => {
             r.words.forEach(w => {
-                if (/(\d{1,2}\s*(?:AM|PM)?\s*[-\u2013\u2014]\s*\d{1,2}\s*(?:AM|PM)?)|(\bRD\b|\bRRD\b|\bSICK\b|\bVL\b|\bSL\b|\bNS\b|\bOFF\b)/i.test(w.text)) {
+                if (cleanAndExtractShiftCodeWeb(w.text)) {
                     allShiftX.push(w.x);
                 }
             });
@@ -5743,7 +6361,7 @@
         rowsMap.forEach(r => {
             r.words.sort((a,b) => a.x - b.x);
 
-            const shiftWords = r.words.filter(w => /(\d{1,2}\s*(?:AM|PM)?\s*[-\u2013\u2014]\s*\d{1,2}\s*(?:AM|PM)?)|(\bRD\b|\bRRD\b|\bSICK\b|\bVL\b|\bSL\b|\bNS\b|\bOFF\b)/i.test(w.text));
+            const shiftWords = r.words.filter(w => cleanAndExtractShiftCodeWeb(w.text));
 
             if (shiftWords.length > 0) {
                 const nameWords = r.words.filter(w => w.x < shiftWords[0].x);
@@ -5773,7 +6391,9 @@
                                (lineLow.includes('angie') && fn.includes('angelica')) ||
                                (lineLow.includes('jep') && (fn.includes('mirwin') || fn.includes('jep'))) ||
                                (lineLow.includes('clarence') && (fn.includes('john') || fn.includes('clarence'))) ||
-                               (lineLow.includes('kevin') && (fn.includes('mark') || fn.includes('kevin')));
+                               (lineLow.includes('kevin') && (fn.includes('mark') || fn.includes('kevin'))) ||
+                               (lineLow.includes('anthony') && (fn.includes('anthony') || ln.includes('anthony'))) ||
+                               (lineLow.includes('elein') && (fn.includes('ellaine') || fn.includes('elein')));
                     });
                 }
 
@@ -5799,15 +6419,10 @@
                         if (dayIdx > 6) dayIdx = 6;
                     }
 
-                    let cleanShift = w.text.trim().toUpperCase()
-                        .replace(/\s*AM/gi, '')
-                        .replace(/\s*PM/gi, '')
-                        .replace(/\s*[-\u2013\u2014]\s*/, '-');
-
-                    const m = cleanShift.match(/(\d{1,2}-\d{1,2})|(\bRD\b|\bRRD\b|\bSICK\b|\bVL\b|\bSL\b|\bNS\b|\bOFF\b)/i);
-                    if (m) cleanShift = m[0].toUpperCase();
-
-                    shiftsByDay[dayIdx] = cleanShift;
+                    const cleanCode = cleanAndExtractShiftCodeWeb(w.text);
+                    if (cleanCode) {
+                        shiftsByDay[dayIdx] = cleanCode;
+                    }
                 });
 
                 resultRows.push({
@@ -5824,7 +6439,13 @@
     async function commitScannedSchedules() {
         if (extractedScannedRows.length === 0) return;
 
-        const startOfWeek = getStartOfWeek(currentSchedDate);
+        let baseDateObj = currentSchedDate;
+        if (window.extractedTargetWeekIso) {
+            baseDateObj = new Date(window.extractedTargetWeekIso + 'T00:00:00');
+            currentSchedDate = baseDateObj; // Automatically navigate view to imported week!
+        }
+
+        const startOfWeek = getStartOfWeek(baseDateObj);
         const weekDaysIso = [];
         for(let i=0; i<7; i++) {
             const d = new Date(startOfWeek);
@@ -5857,7 +6478,7 @@
                 }
             }
 
-            alert(`✅ Successfully imported ${commitCount} schedules to Supabase!`);
+            alert(`✅ Successfully imported ${commitCount} schedules to Supabase for week of ${weekDaysIso[0]}!`);
             closeScanScheduleModal();
             renderScheduler(document.getElementById('attendance-list'));
         } catch (err) {
@@ -5907,24 +6528,39 @@
             dateInput.value = getISOStr(new Date());
         }
 
-        const dateStr = dateInput?.value || getISOStr(new Date());
-
-        if (sb) {
-            try {
-                const { data: cBreaks } = await sb.from('coffee_breaks').select('*').eq('date', dateStr);
-                coffeeBreaksMap = {};
-                if (cBreaks && Array.isArray(cBreaks)) {
-                    cBreaks.forEach(b => {
-                        if (b.employee_id) coffeeBreaksMap[b.employee_id] = b;
-                    });
-                }
-            } catch(e) {
-                console.warn("Coffee breaks fetch notice:", e);
-            }
-        }
-
+        // 1. Instant 0ms modal open & sheet render!
         renderBreaklistSheet();
         modal.classList.remove('hidden');
+
+        // 2. Fast background break logs fetch
+        await fetchCoffeeBreaksForBreaklist();
+    }
+
+    async function fetchCoffeeBreaksForBreaklist() {
+        const dateStr = document.getElementById('breaklist-date')?.value || getISOStr(new Date());
+        if (sb) {
+            try {
+                const res = await Promise.race([
+                    sb.from('coffee_breaks').select('employee_id, time_out, time_in, date').eq('date', dateStr),
+                    new Promise((_, reject) => setTimeout(() => reject(new Error("Timeout")), 2500))
+                ]);
+
+                if (res && res.data && Array.isArray(res.data)) {
+                    coffeeBreaksMap = {};
+                    res.data.forEach(b => {
+                        if (b.employee_id) coffeeBreaksMap[b.employee_id] = b;
+                    });
+                    renderBreaklistSheet();
+                }
+            } catch(e) {
+                console.warn("Fast coffee breaks fetch notice:", e.message);
+            }
+        }
+    }
+
+    async function onBreaklistDateChange() {
+        renderBreaklistSheet();
+        await fetchCoffeeBreaksForBreaklist();
     }
 
     function closeBreaklistModal() {
@@ -6049,8 +6685,10 @@
             const timeOut = coffeeRec && coffeeRec.time_out ? coffeeRec.time_out : '';
             const timeIn = coffeeRec && coffeeRec.time_in ? coffeeRec.time_in : '';
 
+            const isWorkingShift = Boolean(h.mnhr && h.mnhr !== '0' && h.mnhr !== '' && !h.isSick);
+
             let sigHtml = '';
-            if (emp.signature_uri) {
+            if (isWorkingShift && emp.signature_uri) {
                 const sigUri = emp.signature_uri.trim();
                 if (sigUri.startsWith('data:image/') || sigUri.startsWith('http://') || sigUri.startsWith('https://')) {
                     sigHtml = `<img src="${sigUri}" style="max-height: 22px; max-width: 90px; margin: 0 auto; display: block;" onerror="this.style.display='none'">`;
@@ -6234,10 +6872,15 @@
         });
 
         function calculateBreaklistHours(schedText) {
-            if (!schedText || typeof schedText !== 'string') return { mnhr: '0', overtime: '', has1HrBreak: false };
+            if (!schedText || typeof schedText !== 'string') return { mnhr: '', overtime: '', has1HrBreak: false, isSick: false };
             const clean = schedText.trim().toLowerCase();
-            if (clean === 'rd' || clean === 'rrd' || clean === 'sick' || clean === 'off' || clean === 'ns' || clean === 'vacant') {
-                return { mnhr: '0', overtime: '', has1HrBreak: false };
+
+            if (clean === 'sick' || clean.includes('sick')) {
+                return { mnhr: '', overtime: '', has1HrBreak: false, isSick: true };
+            }
+
+            if (!clean || clean === 'rd' || clean === 'rrd' || clean === 'vl' || clean === 'sl' || clean === 'off' || clean === 'ns' || clean === 'vacant') {
+                return { mnhr: '', overtime: '', has1HrBreak: false, isSick: false };
             }
 
             const match = clean.match(/(\d{1,2})-(\d{1,2})/);
@@ -6255,12 +6898,13 @@
                     return {
                         mnhr: regularMnhr.toString(),
                         overtime: otHours > 0 ? otHours.toString() : '',
-                        has1HrBreak: true
+                        has1HrBreak: true,
+                        isSick: false
                     };
                 }
             }
 
-            return { mnhr: '8', overtime: '', has1HrBreak: true };
+            return { mnhr: '8', overtime: '', has1HrBreak: true, isSick: false };
         }
 
         function formatExcelTextCell(text) {
@@ -6283,9 +6927,24 @@
                 const s = window.weeklySchedules.find(item => item.employee_id === empNo && item.date === selectedDateStr);
                 if (s) schedText = s.schedule_text || s.tag || '';
             }
-            const excelSchedText = formatExcelTextCell(schedText);
+
             const h = calculateBreaklistHours(schedText);
-            return `"${empNo}","${fullName}",${excelSchedText},"${h.mnhr}","${h.overtime}",,,"${h.has1HrBreak ? '✔' : ''}", \n`;
+            if (h.isSick) return ''; // Do NOT include SICK employees in CSV export!
+
+            const excelSchedText = formatExcelTextCell(schedText);
+            const coffeeRec = coffeeBreaksMap[empNo] || null;
+            const timeOut = coffeeRec && coffeeRec.time_out ? coffeeRec.time_out : '';
+            const timeIn = coffeeRec && coffeeRec.time_in ? coffeeRec.time_in : '';
+
+            const isWorkingShift = Boolean(h.mnhr && h.mnhr !== '0' && h.mnhr !== '' && !h.isSick);
+
+            // ONLY include signature marker if employee has active working shift/total manhour!
+            let sigCsvCell = '';
+            if (isWorkingShift && emp.signature_uri) {
+                sigCsvCell = 'SIGNED';
+            }
+
+            return `"${empNo}","${fullName}",${excelSchedText},"${h.mnhr}","${h.overtime}","${timeOut}","${timeIn}","${h.has1HrBreak ? '✔' : ''}","${sigCsvCell}"\n`;
         }
 
         mgmtList.forEach(e => { csv += appendEmpCsvRow(e); });

@@ -17,6 +17,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.ui.graphics.asAndroidPath
 import androidx.compose.ui.input.pointer.pointerInput
+import com.sam.myapplication.data.CoffeeBreakRecord
 import androidx.compose.foundation.Image
 import androidx.compose.ui.graphics.asImageBitmap
 import android.webkit.JavascriptInterface
@@ -1438,6 +1439,7 @@ fun EmployeeListScreen(
         BreaklistSheetDialog(
             allEmployees = employees,
             allSchedules = allSchedules,
+            viewModel = viewModel,
             onExportCsv = { dateStr ->
                 breaklistExportDate = dateStr
                 breaklistLauncher.launch("Breaklist_CKSMCLARK_${dateStr}.csv")
@@ -10757,7 +10759,8 @@ fun calculateBreaklistHours(schedText: String?): BreaklistHours {
 fun generateBreaklistHtmlXls(
     employees: List<Employee>,
     schedules: List<EmployeeSchedule>,
-    selectedDateStr: String
+    selectedDateStr: String,
+    coffeeBreaks: List<CoffeeBreakRecord> = emptyList()
 ): String {
     val systemAccounts = listOf("fusion", "chowking", "admin", "nocturnal", "medal", "chowking sm clark", "admin fusion")
     val activeEmps = employees.filter { emp ->
@@ -10886,6 +10889,10 @@ fun generateBreaklistHtmlXls(
         totalMnhrSum += mnhrVal
         totalOtSum += otVal
 
+        val coffeeRec = coffeeBreaks.firstOrNull { (it.employeeId == empNo || it.employeeId == emp.id) && it.date == selectedDateStr }
+        val timeOut = coffeeRec?.timeOut ?: ""
+        val timeIn = coffeeRec?.timeIn ?: ""
+
         val sigCell = if (!emp.signatureUri.isNullOrBlank() && h.mnhr.isNotBlank() && h.mnhr != "0") {
             "<img src=\"${emp.signatureUri}\" style=\"max-height:22px; max-width:90px;\">"
         } else ""
@@ -10896,8 +10903,8 @@ fun generateBreaklistHtmlXls(
         sb.append("<td class=\"data-sched\">").append(schedText).append("</td>")
         sb.append("<td class=\"data-mnhr\">").append(h.mnhr).append("</td>")
         sb.append("<td class=\"data-mnhr\" style=\"color:#CC0000;\">").append(h.overtime).append("</td>")
-        sb.append("<td class=\"data-blank\"></td>")
-        sb.append("<td class=\"data-blank\"></td>")
+        sb.append("<td class=\"data-mnhr\">").append(timeOut).append("</td>")
+        sb.append("<td class=\"data-mnhr\" style=\"color:#16A34A;\">").append(timeIn).append("</td>")
         sb.append("<td class=\"data-mnhr\" style=\"color:#16A34A; font-weight:bold;\">").append(if (h.has1HrBreak) "✔" else "").append("</td>")
         sb.append("<td class=\"data-blank\" style=\"text-align:center;\">").append(sigCell).append("</td>")
         sb.append("</tr>")
@@ -10933,12 +10940,24 @@ fun generateBreaklistHtmlXls(
 fun BreaklistSheetDialog(
     allEmployees: List<Employee>,
     allSchedules: List<EmployeeSchedule>,
+    viewModel: AttendanceViewModel,
     onExportCsv: (String) -> Unit,
     onDismiss: () -> Unit
 ) {
     var selectedDate by remember { mutableStateOf(LocalDate.now()) }
     val selectedDateStr = selectedDate.toString()
     val formattedDate = selectedDate.format(DateTimeFormatter.ofPattern("MM / dd / yyyy"))
+
+    var coffeeBreaksMap by remember { mutableStateOf<Map<String, CoffeeBreakRecord>>(emptyMap()) }
+
+    LaunchedEffect(selectedDateStr) {
+        withContext(Dispatchers.IO) {
+            val breaks = viewModel.fetchCoffeeBreaksForDate(selectedDateStr)
+            withContext(Dispatchers.Main) {
+                coffeeBreaksMap = breaks.associateBy { it.employeeId }
+            }
+        }
+    }
 
     val systemAccounts = listOf("fusion", "chowking", "admin", "nocturnal", "medal", "chowking sm clark", "admin fusion")
     val activeEmps = remember(allEmployees) {
@@ -11069,6 +11088,9 @@ fun BreaklistSheetDialog(
                         val s = allSchedules.find { it.employeeId == empNo && it.date == selectedDateStr }
                         val schedText = s?.scheduleText ?: s?.tag ?: ""
                         val h = calculateBreaklistHours(schedText)
+                        val coffeeRec = coffeeBreaksMap[empNo]
+                        val timeOut = coffeeRec?.timeOut ?: ""
+                        val timeIn = coffeeRec?.timeIn ?: ""
 
                         if (!h.isSickLeave) {
                             Row(
@@ -11083,11 +11105,11 @@ fun BreaklistSheetDialog(
                                 Text(schedText, modifier = Modifier.weight(1.2f), fontSize = 8.sp, fontWeight = FontWeight.Bold, color = Color(0xFF1565C0), textAlign = TextAlign.Center)
                                 Text(h.mnhr, modifier = Modifier.weight(1.0f), fontSize = 8.sp, fontWeight = FontWeight.Bold, color = Color.Black, textAlign = TextAlign.Center)
                                 Text(h.overtime, modifier = Modifier.weight(1.0f), fontSize = 8.sp, fontWeight = FontWeight.Bold, color = Color(0xFFCC0000), textAlign = TextAlign.Center)
-                                Text("", modifier = Modifier.weight(0.9f))
-                                Text("", modifier = Modifier.weight(0.9f))
+                                Text(timeOut, modifier = Modifier.weight(0.9f), fontSize = 6.5.sp, fontWeight = FontWeight.Bold, color = Color.Black, textAlign = TextAlign.Center)
+                                Text(timeIn, modifier = Modifier.weight(0.9f), fontSize = 6.5.sp, fontWeight = FontWeight.Bold, color = Color(0xFF16A34A), textAlign = TextAlign.Center)
                                 Text(if (h.has1HrBreak) "✔" else "", modifier = Modifier.weight(0.9f), fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFF16A34A), textAlign = TextAlign.Center)
                                 Box(modifier = Modifier.weight(1.2f), contentAlignment = Alignment.Center) {
-                                    if (!emp.signatureUri.isNullOrBlank()) {
+                                    if (!emp.signatureUri.isNullOrBlank() && h.mnhr.isNotBlank() && h.mnhr != "0") {
                                         coil.compose.AsyncImage(
                                             model = emp.signatureUri,
                                             contentDescription = null,
@@ -11111,6 +11133,9 @@ fun BreaklistSheetDialog(
                         val s = allSchedules.find { it.employeeId == empNo && it.date == selectedDateStr }
                         val schedText = s?.scheduleText ?: s?.tag ?: ""
                         val h = calculateBreaklistHours(schedText)
+                        val coffeeRec = coffeeBreaksMap[empNo]
+                        val timeOut = coffeeRec?.timeOut ?: ""
+                        val timeIn = coffeeRec?.timeIn ?: ""
 
                         if (!h.isSickLeave) {
                             Row(
@@ -11125,11 +11150,11 @@ fun BreaklistSheetDialog(
                                 Text(schedText, modifier = Modifier.weight(1.2f), fontSize = 8.sp, fontWeight = FontWeight.Bold, color = Color(0xFF1565C0), textAlign = TextAlign.Center)
                                 Text(h.mnhr, modifier = Modifier.weight(1.0f), fontSize = 8.sp, fontWeight = FontWeight.Bold, color = Color.Black, textAlign = TextAlign.Center)
                                 Text(h.overtime, modifier = Modifier.weight(1.0f), fontSize = 8.sp, fontWeight = FontWeight.Bold, color = Color(0xFFCC0000), textAlign = TextAlign.Center)
-                                Text("", modifier = Modifier.weight(0.9f))
-                                Text("", modifier = Modifier.weight(0.9f))
+                                Text(timeOut, modifier = Modifier.weight(0.9f), fontSize = 6.5.sp, fontWeight = FontWeight.Bold, color = Color.Black, textAlign = TextAlign.Center)
+                                Text(timeIn, modifier = Modifier.weight(0.9f), fontSize = 6.5.sp, fontWeight = FontWeight.Bold, color = Color(0xFF16A34A), textAlign = TextAlign.Center)
                                 Text(if (h.has1HrBreak) "✔" else "", modifier = Modifier.weight(0.9f), fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFF16A34A), textAlign = TextAlign.Center)
                                 Box(modifier = Modifier.weight(1.2f), contentAlignment = Alignment.Center) {
-                                    if (!emp.signatureUri.isNullOrBlank()) {
+                                    if (!emp.signatureUri.isNullOrBlank() && h.mnhr.isNotBlank() && h.mnhr != "0") {
                                         coil.compose.AsyncImage(
                                             model = emp.signatureUri,
                                             contentDescription = null,
@@ -11153,6 +11178,9 @@ fun BreaklistSheetDialog(
                         val s = allSchedules.find { it.employeeId == empNo && it.date == selectedDateStr }
                         val schedText = s?.scheduleText ?: s?.tag ?: ""
                         val h = calculateBreaklistHours(schedText)
+                        val coffeeRec = coffeeBreaksMap[empNo]
+                        val timeOut = coffeeRec?.timeOut ?: ""
+                        val timeIn = coffeeRec?.timeIn ?: ""
 
                         if (!h.isSickLeave) {
                             Row(
@@ -11167,11 +11195,11 @@ fun BreaklistSheetDialog(
                                 Text(schedText, modifier = Modifier.weight(1.2f), fontSize = 8.sp, fontWeight = FontWeight.Bold, color = Color(0xFF1565C0), textAlign = TextAlign.Center)
                                 Text(h.mnhr, modifier = Modifier.weight(1.0f), fontSize = 8.sp, fontWeight = FontWeight.Bold, color = Color.Black, textAlign = TextAlign.Center)
                                 Text(h.overtime, modifier = Modifier.weight(1.0f), fontSize = 8.sp, fontWeight = FontWeight.Bold, color = Color(0xFFCC0000), textAlign = TextAlign.Center)
-                                Text("", modifier = Modifier.weight(0.9f))
-                                Text("", modifier = Modifier.weight(0.9f))
+                                Text(timeOut, modifier = Modifier.weight(0.9f), fontSize = 6.5.sp, fontWeight = FontWeight.Bold, color = Color.Black, textAlign = TextAlign.Center)
+                                Text(timeIn, modifier = Modifier.weight(0.9f), fontSize = 6.5.sp, fontWeight = FontWeight.Bold, color = Color(0xFF16A34A), textAlign = TextAlign.Center)
                                 Text(if (h.has1HrBreak) "✔" else "", modifier = Modifier.weight(0.9f), fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFF16A34A), textAlign = TextAlign.Center)
                                 Box(modifier = Modifier.weight(1.2f), contentAlignment = Alignment.Center) {
-                                    if (!emp.signatureUri.isNullOrBlank()) {
+                                    if (!emp.signatureUri.isNullOrBlank() && h.mnhr.isNotBlank() && h.mnhr != "0") {
                                         coil.compose.AsyncImage(
                                             model = emp.signatureUri,
                                             contentDescription = null,

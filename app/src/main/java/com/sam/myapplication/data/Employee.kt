@@ -90,3 +90,16 @@ data class CustomOffence(
     val level: Int = 0,
     @SerialName("photo_uris") val photoUris: List<String> = emptyList()
 )
+
+@Serializable
+data class CoffeeBreakRecord(
+    val id: String = "",
+    val date: String = "",
+    @SerialName("employee_id") val employeeId: String = "",
+    @SerialName("employee_name") val employeeName: String? = "",
+    @SerialName("time_out") val timeOut: String? = "",
+    @SerialName("time_in") val timeIn: String? = "",
+    @SerialName("duration_minutes") val durationMinutes: Int? = 0,
+    val status: String? = "",
+    @SerialName("start_time_ms") val startTimeMs: Long? = null
+)

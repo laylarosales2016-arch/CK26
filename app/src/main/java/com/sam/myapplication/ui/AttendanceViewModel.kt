@@ -598,6 +598,16 @@ class AttendanceViewModel(
         }
     }
 
+    suspend fun fetchCoffeeBreaksForDate(dateStr: String): List<com.sam.myapplication.data.CoffeeBreakRecord> {
+        return withContext(Dispatchers.IO) {
+            try {
+                supabaseSync.fetchCoffeeBreaksForDate(dateStr)
+            } catch (e: Exception) {
+                emptyList()
+            }
+        }
+    }
+
     fun retrieveAllData(onComplete: (Boolean) -> Unit) {
         viewModelScope.launch {
             try {
