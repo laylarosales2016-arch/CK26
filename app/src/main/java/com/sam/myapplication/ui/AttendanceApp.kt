@@ -17,6 +17,9 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.ui.graphics.asAndroidPath
 import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.input.pointer.pointerInput
 import com.sam.myapplication.data.CoffeeBreakRecord
 import androidx.compose.foundation.Image
@@ -11405,26 +11408,12 @@ fun SignatureDrawDialog(
     onSaveSignature: (Bitmap) -> Unit,
     onDismiss: () -> Unit
 ) {
-    val paths = remember { mutableStateListOf<Pair<android.graphics.Path, android.graphics.Paint>>() }
-    var currentPath = remember { android.graphics.Path() }
+    val pathList = remember { mutableStateListOf<androidx.compose.ui.graphics.Path>() }
+    var currentPath by remember { mutableStateOf<androidx.compose.ui.graphics.Path?>(null) }
+    var drawTrigger by remember { mutableStateOf(0L) }
     var isFullScreen by remember { mutableStateOf(false) }
 
-    val defaultPaint = remember {
-        android.graphics.Paint().apply {
-            color = android.graphics.Color.BLACK
-            style = android.graphics.Paint.Style.STROKE
-            strokeWidth = 8f
-            strokeCap = android.graphics.Paint.Cap.ROUND
-            strokeJoin = android.graphics.Paint.Join.ROUND
-            isAntiAlias = true
-        }
-    }
-
-    val dialogModifier = if (isFullScreen) {
-        Modifier.fillMaxSize()
-    } else {
-        Modifier.fillMaxWidth()
-    }
+    val dialogModifier = if (isFullScreen) Modifier.fillMaxSize() else Modifier.fillMaxWidth()
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -11441,8 +11430,8 @@ fun SignatureDrawDialog(
                         Icon(Icons.Default.Edit, contentDescription = "Toggle Fullscreen", tint = MaterialTheme.colorScheme.primary)
                     }
                     TextButton(onClick = {
-                        paths.clear()
-                        currentPath.reset()
+                        pathList.clear()
+                        currentPath = null
                     }) {
                         Text("Clear", color = Color.Red)
                     }
@@ -11456,7 +11445,7 @@ fun SignatureDrawDialog(
                     Spacer(Modifier.height(8.dp))
                 }
 
-                val canvasHeight = if (isFullScreen) 400.dp else 200.dp
+                val canvasHeight = if (isFullScreen) 380.dp else 200.dp
 
                 Box(
                     modifier = Modifier
@@ -11467,23 +11456,37 @@ fun SignatureDrawDialog(
                         .pointerInput(Unit) {
                             detectDragGestures(
                                 onDragStart = { offset ->
-                                    currentPath = android.graphics.Path().apply {
+                                    val p = androidx.compose.ui.graphics.Path().apply {
                                         moveTo(offset.x, offset.y)
                                     }
-                                    paths.add(Pair(currentPath, defaultPaint))
+                                    currentPath = p
+                                    pathList.add(p)
                                 },
                                 onDrag = { change, _ ->
-                                    currentPath.lineTo(change.position.x, change.position.y)
+                                    change.consume()
+                                    currentPath?.lineTo(change.position.x, change.position.y)
+                                    drawTrigger = System.nanoTime()
                                 },
                                 onDragEnd = {
-                                    currentPath = android.graphics.Path()
+                                    currentPath = null
                                 }
                             )
                         }
                 ) {
                     Canvas(modifier = Modifier.fillMaxSize()) {
-                        paths.forEach { (path, paint) ->
-                            drawContext.canvas.nativeCanvas.drawPath(path, paint)
+                        @Suppress("UNUSED_VARIABLE")
+                        val dummy = drawTrigger
+
+                        pathList.forEach { path ->
+                            drawPath(
+                                path = path,
+                                color = Color.Black,
+                                style = Stroke(
+                                    width = 6.dp.toPx(),
+                                    cap = StrokeCap.Round,
+                                    join = StrokeJoin.Round
+                                )
+                            )
                         }
                     }
                 }
@@ -11492,13 +11495,22 @@ fun SignatureDrawDialog(
         confirmButton = {
             Button(
                 onClick = {
-                    if (paths.isNotEmpty()) {
+                    if (pathList.isNotEmpty()) {
                         val bitmap = Bitmap.createBitmap(800, if (isFullScreen) 800 else 400, Bitmap.Config.ARGB_8888)
                         val canvas = android.graphics.Canvas(bitmap)
                         canvas.drawColor(android.graphics.Color.WHITE)
 
-                        paths.forEach { (path, paint) ->
-                            canvas.drawPath(path, paint)
+                        val paint = android.graphics.Paint().apply {
+                            color = android.graphics.Color.BLACK
+                            style = android.graphics.Paint.Style.STROKE
+                            strokeWidth = 10f
+                            strokeCap = android.graphics.Paint.Cap.ROUND
+                            strokeJoin = android.graphics.Paint.Join.ROUND
+                            isAntiAlias = true
+                        }
+
+                        pathList.forEach { composePath ->
+                            canvas.drawPath(composePath.asAndroidPath(), paint)
                         }
 
                         onSaveSignature(bitmap)
