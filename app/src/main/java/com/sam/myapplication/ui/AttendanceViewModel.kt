@@ -807,10 +807,17 @@ class AttendanceViewModel(
             try {
                 // 1. Upload signature PNG to Supabase Storage
                 val publicUrl = supabaseStorage.uploadEmployeeSignature(employeeId, bitmap)
-                
-                // 2. Sync updated employee record to Database
-                uploadEmployeeData(employeeId)
-                
+
+                if (publicUrl != null) {
+                    val current = _loggedInEmployee.value
+                    if (current != null && (current.id == employeeId || current.employeeNo == employeeId)) {
+                        _loggedInEmployee.value = current.copy(signatureUri = publicUrl)
+                    }
+
+                    // 2. Sync updated employee record to Database
+                    uploadEmployeeData(employeeId)
+                }
+
                 onComplete?.invoke(publicUrl != null)
             } catch (e: Exception) {
                 Log.e("AttendanceViewModel", "Signature upload failed: ${e.message}")

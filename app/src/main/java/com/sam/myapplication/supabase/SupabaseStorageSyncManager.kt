@@ -115,19 +115,39 @@ class SupabaseStorageSyncManager(
             val paint = android.graphics.Paint()
             canvas.drawBitmap(softwareBitmap, 0f, 0f, paint)
 
+            // Adaptive Luminance Binarization Algorithm for Paper Signature Photos
             val pixels = IntArray(width * height)
-            mutableBitmap.getPixels(pixels, 0, width, 0, 0, width, height)
+            softwareBitmap.getPixels(pixels, 0, width, 0, 0, width, height)
+
+            var maxLuminance = 0
+            var minLuminance = 255
+            val luminanceArray = IntArray(width * height)
 
             for (i in pixels.indices) {
                 val pixel = pixels[i]
                 val r = android.graphics.Color.red(pixel)
                 val g = android.graphics.Color.green(pixel)
                 val b = android.graphics.Color.blue(pixel)
+                val lum = (0.299 * r + 0.587 * g + 0.114 * b).toInt().coerceIn(0, 255)
+                luminanceArray[i] = lum
+                if (lum > maxLuminance) maxLuminance = lum
+                if (lum < minLuminance) minLuminance = lum
+            }
 
-                if (r > 190 && g > 190 && b > 190) {
+            val range = maxLuminance - minLuminance
+            val threshold = if (range > 20) {
+                minLuminance + (range * 0.70).toInt()
+            } else {
+                190
+            }
+
+            for (i in pixels.indices) {
+                val lum = luminanceArray[i]
+                if (lum >= threshold) {
                     pixels[i] = android.graphics.Color.TRANSPARENT
                 } else {
-                    pixels[i] = android.graphics.Color.BLACK
+                    val alpha = (((threshold - lum).toFloat() / (threshold - minLuminance).coerceAtLeast(1)) * 255).toInt().coerceIn(160, 255)
+                    pixels[i] = android.graphics.Color.argb(alpha, 10, 10, 12)
                 }
             }
 
@@ -143,7 +163,8 @@ class SupabaseStorageSyncManager(
                 client.storage.from(bucketName).upload(fileName, bytes) { upsert = true }
             }
 
-            val publicUrl = client.storage.from(bucketName).publicUrl(fileName)
+            val rawPublicUrl = client.storage.from(bucketName).publicUrl(fileName)
+            val publicUrl = "$rawPublicUrl?t=${System.currentTimeMillis()}"
             Log.d("SupabaseStorage", "Uploaded signature to Supabase storage: $publicUrl")
 
             val updatedEmp = employee.copy(signatureUri = publicUrl)
