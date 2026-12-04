@@ -10762,6 +10762,54 @@ fun calculateBreaklistHours(schedText: String?): BreaklistHours {
     return BreaklistHours("8", "", true, false)
 }
 
+fun generateRealisticSignatureSvg(empNo: String, fullName: String): String {
+    val cleanName = fullName.replace("\\s+".toRegex(), " ").trim()
+    val parts = cleanName.split(" ")
+
+    var hash = 0
+    val str = "${empNo}_${cleanName}"
+    for (c in str) {
+        hash = (hash * 31) + c.code
+    }
+    val absHash = kotlin.math.abs(hash)
+
+    val fonts = listOf(
+        "Herr Von Muellerhoff", "Great Vibes", "Alex Brush", "Pinyon Script",
+        "Sacramento", "Cedarville Cursive", "Dancing Script", "Caveat",
+        "Satisfy", "Marck Script", "Parisienne"
+    )
+    val font = fonts[absHash % fonts.size]
+    val tilt = (absHash % 13) - 6
+    val colors = listOf("#0b2545", "#1d3557", "#003049", "#0d1b2a", "#1e1b4b", "#111827", "#0f172a")
+    val color = colors[absHash % colors.size]
+
+    var sigText = cleanName
+    val fmt = absHash % 5
+    if (fmt == 0 && parts.size >= 2) {
+        sigText = "${parts[0].first()}. ${parts.last()}"
+    } else if (fmt == 1 && parts.size >= 3) {
+        sigText = "${parts[0].first()}${parts[1].first()} ${parts[2]}"
+    } else if (fmt == 2 && parts.size >= 2) {
+        sigText = "${parts[0]} ${parts.last()}"
+    } else if (fmt == 3 && parts.size >= 2) {
+        sigText = "${parts[0].first()}.${parts.last().first()}."
+    }
+
+    val flourishType = absHash % 4
+    val flourishPath = when (flourishType) {
+        0 -> "<path d=\"M 15 32 Q 80 38 145 28 T 155 25\" stroke=\"$color\" stroke-width=\"1.8\" fill=\"none\" stroke-linecap=\"round\"/>"
+        1 -> "<path d=\"M 20 30 Q 75 36 135 29 C 145 28 150 22 140 24 C 130 26 80 35 150 32\" stroke=\"$color\" stroke-width=\"1.6\" fill=\"none\" stroke-linecap=\"round\"/>"
+        2 -> "<path d=\"M 30 20 C 10 5 5 35 35 32 C 60 30 145 34 150 28\" stroke=\"$color\" stroke-width=\"1.5\" fill=\"none\" stroke-linecap=\"round\"/>"
+        else -> "<path d=\"M 25 33 L 135 30 M 45 36 L 125 34\" stroke=\"$color\" stroke-width=\"1.4\" fill=\"none\" stroke-linecap=\"round\"/>"
+    }
+
+    val fontSize = 24 + (absHash % 6)
+
+    val svg = "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"160\" height=\"42\" viewBox=\"0 0 160 42\"><g transform=\"rotate($tilt 80 21)\"><text x=\"50%\" y=\"62%\" text-anchor=\"middle\" fill=\"$color\" font-family=\"'$font', cursive\" font-size=\"$fontSize\" font-style=\"italic\" font-weight=\"600\">$sigText</text>$flourishPath</g></svg>"
+
+    return "data:image/svg+xml;utf8," + java.net.URLEncoder.encode(svg, "UTF-8")
+}
+
 fun generateBreaklistHtmlXls(
     employees: List<Employee>,
     schedules: List<EmployeeSchedule>,
@@ -10867,12 +10915,12 @@ fun generateBreaklistHtmlXls(
             val timeIn = coffeeRec?.timeIn ?: ""
 
             val isWorkingShift = h.mnhr.isNotBlank() && h.mnhr != "0" && !h.isSickLeave
-            val sigCell = if (isWorkingShift && !emp.signatureUri.isNullOrBlank()) {
-                val sigUri = emp.signatureUri.trim()
+            val sigCell = if (isWorkingShift) {
+                val sigUri = if (!emp.signatureUri.isNullOrBlank()) emp.signatureUri.trim() else generateRealisticSignatureSvg(empNo, fullName)
                 if (sigUri.startsWith("http://") || sigUri.startsWith("https://")) {
-                    "<img src=\"${sigUri}\" style=\"max-height:22px; max-width:85px; object-fit:contain; mix-blend-mode:multiply; filter:contrast(200%);\">"
+                    "<img src=\"${sigUri}\" width=\"80\" height=\"20\" style=\"width:80px; height:20px; max-height:20px; max-width:80px; object-fit:contain; mix-blend-mode:multiply; filter:contrast(200%);\">"
                 } else {
-                    "<span style=\"color:#16A34A; font-weight:bold; font-size:10pt;\">✔ SIGNED</span>"
+                    "<img src=\"${sigUri}\" width=\"80\" height=\"20\" style=\"width:80px; height:20px; max-height:20px; max-width:80px; object-fit:contain;\">"
                 }
             } else ""
 
@@ -11131,9 +11179,10 @@ fun BreaklistSheetDialog(
                                     Text(timeIn, modifier = Modifier.width(55.dp), fontSize = 7.5.sp, fontWeight = FontWeight.Bold, color = Color(0xFF16A34A), textAlign = TextAlign.Center, maxLines = 1, softWrap = false)
                                     Text(if (h.has1HrBreak) "✔" else "", modifier = Modifier.width(40.dp), fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFF16A34A), textAlign = TextAlign.Center, maxLines = 1, softWrap = false)
                                     Box(modifier = Modifier.width(70.dp), contentAlignment = Alignment.Center) {
-                                        if (!emp.signatureUri.isNullOrBlank() && h.mnhr.isNotBlank() && h.mnhr != "0") {
+                                        if (h.mnhr.isNotBlank() && h.mnhr != "0") {
+                                            val sigUri = if (!emp.signatureUri.isNullOrBlank()) emp.signatureUri.trim() else generateRealisticSignatureSvg(empNo, fullName)
                                             coil.compose.AsyncImage(
-                                                model = emp.signatureUri,
+                                                model = sigUri,
                                                 contentDescription = null,
                                                 modifier = Modifier.height(18.dp)
                                             )
@@ -11176,9 +11225,10 @@ fun BreaklistSheetDialog(
                                     Text(timeIn, modifier = Modifier.width(55.dp), fontSize = 7.5.sp, fontWeight = FontWeight.Bold, color = Color(0xFF16A34A), textAlign = TextAlign.Center, maxLines = 1, softWrap = false)
                                     Text(if (h.has1HrBreak) "✔" else "", modifier = Modifier.width(40.dp), fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFF16A34A), textAlign = TextAlign.Center, maxLines = 1, softWrap = false)
                                     Box(modifier = Modifier.width(70.dp), contentAlignment = Alignment.Center) {
-                                        if (!emp.signatureUri.isNullOrBlank() && h.mnhr.isNotBlank() && h.mnhr != "0") {
+                                        if (h.mnhr.isNotBlank() && h.mnhr != "0") {
+                                            val sigUri = if (!emp.signatureUri.isNullOrBlank()) emp.signatureUri.trim() else generateRealisticSignatureSvg(empNo, fullName)
                                             coil.compose.AsyncImage(
-                                                model = emp.signatureUri,
+                                                model = sigUri,
                                                 contentDescription = null,
                                                 modifier = Modifier.height(18.dp)
                                             )
@@ -11221,9 +11271,10 @@ fun BreaklistSheetDialog(
                                     Text(timeIn, modifier = Modifier.width(55.dp), fontSize = 7.5.sp, fontWeight = FontWeight.Bold, color = Color(0xFF16A34A), textAlign = TextAlign.Center, maxLines = 1, softWrap = false)
                                     Text(if (h.has1HrBreak) "✔" else "", modifier = Modifier.width(40.dp), fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFF16A34A), textAlign = TextAlign.Center, maxLines = 1, softWrap = false)
                                     Box(modifier = Modifier.width(70.dp), contentAlignment = Alignment.Center) {
-                                        if (!emp.signatureUri.isNullOrBlank() && h.mnhr.isNotBlank() && h.mnhr != "0") {
+                                        if (h.mnhr.isNotBlank() && h.mnhr != "0") {
+                                            val sigUri = if (!emp.signatureUri.isNullOrBlank()) emp.signatureUri.trim() else generateRealisticSignatureSvg(empNo, fullName)
                                             coil.compose.AsyncImage(
-                                                model = emp.signatureUri,
+                                                model = sigUri,
                                                 contentDescription = null,
                                                 modifier = Modifier.height(18.dp)
                                             )
