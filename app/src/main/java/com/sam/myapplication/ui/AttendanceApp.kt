@@ -24,6 +24,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import com.sam.myapplication.data.CoffeeBreakRecord
 import androidx.compose.foundation.Image
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.text.font.FontFamily
 import android.webkit.JavascriptInterface
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -1447,6 +1448,8 @@ fun EmployeeListScreen(
         )
     }
 
+    var showPasswordChangerDialog by remember { mutableStateOf(false) }
+
     if (showBreaklistDialog) {
         BreaklistSheetDialog(
             allEmployees = employees,
@@ -1458,6 +1461,14 @@ fun EmployeeListScreen(
                 breaklistLauncher.launch("Breaklist_CKSMCLARK_${d1}_to_${d2}.xls")
             },
             onDismiss = { showBreaklistDialog = false }
+        )
+    }
+
+    if (showPasswordChangerDialog) {
+        PasswordChangerDialog(
+            allEmployees = employees,
+            viewModel = viewModel,
+            onDismiss = { showPasswordChangerDialog = false }
         )
     }
 
@@ -1998,6 +2009,14 @@ fun EmployeeListScreen(
                                             leadingIcon = { Icon(Icons.Default.Cake, null) }
                                         )
                                         if (loggedInEmployee?.isAdmin == true) {
+                                            DropdownMenuItem(
+                                                text = { Text("Password Changer", fontWeight = FontWeight.Black, color = Color(0xFFE65100)) },
+                                                onClick = {
+                                                    showMenu = false
+                                                    showPasswordChangerDialog = true
+                                                },
+                                                leadingIcon = { Icon(Icons.Default.Lock, null, tint = Color(0xFFE65100)) }
+                                            )
                                             DropdownMenuItem(
                                                 text = { Text("Permit Dashboard") },
                                                 onClick = {
@@ -6365,6 +6384,7 @@ fun StatusBadge(status: AttendanceStatus) {
         AttendanceStatus.OVERBREAK -> Color(0xFF9C27B0)
         AttendanceStatus.RTW -> Color(0xFFE91E63)
         AttendanceStatus.RD -> Color(0xFF2196F3)
+        AttendanceStatus.SUSPENDED -> Color(0xFF607D8B)
     }
     Surface(
         color = color.copy(alpha = 0.1f),
@@ -6375,6 +6395,7 @@ fun StatusBadge(status: AttendanceStatus) {
             AttendanceStatus.IR -> "Incident Report"
             AttendanceStatus.RD -> "Rest Day"
             AttendanceStatus.RTW -> "RTW"
+            AttendanceStatus.SUSPENDED -> "Suspended"
             else -> status.name
         }
         Text(
@@ -6501,6 +6522,7 @@ fun AttendanceCalendar(
                                                 val label = when (status) {
                                                     AttendanceStatus.IR -> "Incident Report"
                                                     AttendanceStatus.RTW -> "RTW"
+                                                    AttendanceStatus.SUSPENDED -> "Suspended"
                                                     else -> status.name
                                                 }
                                                 Column {
@@ -6606,6 +6628,20 @@ fun AttendanceCalendar(
                                 )
                             }
 
+                            val lateRecord = records.find { it.status == AttendanceStatus.LATE || it.status == AttendanceStatus.OVERBREAK }
+                            val minsText = remember(records) {
+                                if (lateRecord != null) {
+                                    val note = lateRecord.note ?: ""
+                                    if (note.startsWith("(") && note.contains(" mins)")) {
+                                        val num = note.substringAfter("(").substringBefore(" mins)").trim()
+                                        if (num.isNotBlank()) "${num}m" else ""
+                                    } else if (note.contains("mins")) {
+                                        val num = note.replace("[^0-9]".toRegex(), "")
+                                        if (num.isNotBlank()) "${num}m" else ""
+                                    } else ""
+                                } else ""
+                            }
+
                             Box(
                                 modifier = Modifier
                                     .weight(1f)
@@ -6626,6 +6662,7 @@ fun AttendanceCalendar(
                                                 AttendanceStatus.OVERBREAK -> Color(0xFF9C27B0)
                                                 AttendanceStatus.RD -> Color(0xFF2196F3)
                                                 AttendanceStatus.RTW -> Color(0xFF795548)
+                                                AttendanceStatus.SUSPENDED -> Color(0xFF607D8B)
                                             }.copy(alpha = 0.35f)
                                             baseModifier.background(color)
                                         } else {
@@ -6637,6 +6674,7 @@ fun AttendanceCalendar(
                                                     AttendanceStatus.OVERBREAK -> Color(0xFF9C27B0)
                                                     AttendanceStatus.RD -> Color(0xFF2196F3)
                                                     AttendanceStatus.RTW -> Color(0xFF795548)
+                                                    AttendanceStatus.SUSPENDED -> Color(0xFF607D8B)
                                                 }.copy(alpha = 0.45f)
                                             }
                                             baseModifier.background(Brush.linearGradient(colors))
@@ -6660,6 +6698,22 @@ fun AttendanceCalendar(
                                         color = if (date == LocalDate.now()) MaterialTheme.colorScheme.primary else Color.Unspecified,
                                         fontWeight = if (records.isNotEmpty()) FontWeight.Bold else FontWeight.Normal
                                     )
+                                }
+
+                                if (minsText.isNotBlank()) {
+                                    Surface(
+                                        color = if (records.any { it.status == AttendanceStatus.OVERBREAK }) Color(0xFF7B1FA2) else Color(0xFFE65100),
+                                        shape = RoundedCornerShape(4.dp),
+                                        modifier = Modifier.align(Alignment.TopEnd).padding(1.5.dp)
+                                    ) {
+                                        Text(
+                                            text = minsText,
+                                            fontSize = 7.5.sp,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            color = Color.White,
+                                            modifier = Modifier.padding(horizontal = 2.dp, vertical = 0.5.dp)
+                                        )
+                                    }
                                 }
                             }
                         } else {
@@ -10921,9 +10975,9 @@ fun generateBreaklistHtmlXls(
             val sigCell = if (isWorkingShift) {
                 val sigUri = if (!emp.signatureUri.isNullOrBlank()) emp.signatureUri.trim() else generateRealisticSignatureSvg(empNo, fullName)
                 if (sigUri.startsWith("http://") || sigUri.startsWith("https://")) {
-                    "<img src=\"${sigUri}\" width=\"80\" height=\"20\" style=\"width:80px; height:20px; max-height:20px; max-width:80px; object-fit:contain; mix-blend-mode:multiply; filter:contrast(200%);\">"
+                    "<img src=\"${sigUri}\" width=\"95\" height=\"24\" style=\"width:95px; height:24px; max-height:24px; max-width:95px; object-fit:contain; mix-blend-mode:multiply; filter:contrast(350%) brightness(75%);\">"
                 } else {
-                    "<img src=\"${sigUri}\" width=\"80\" height=\"20\" style=\"width:80px; height:20px; max-height:20px; max-width:80px; object-fit:contain;\">"
+                    "<img src=\"${sigUri}\" width=\"95\" height=\"24\" style=\"width:95px; height:24px; max-height:24px; max-width:95px; object-fit:contain; filter:contrast(350%) brightness(75%);\">"
                 }
             } else ""
 
@@ -11526,6 +11580,251 @@ fun SignatureDrawDialog(
             }
         }
     )
+}
+
+@Composable
+fun PasswordChangerDialog(
+    allEmployees: List<Employee>,
+    viewModel: AttendanceViewModel,
+    onDismiss: () -> Unit
+) {
+    var searchQuery by remember { mutableStateOf("") }
+    var selectedAccount by remember { mutableStateOf<Pair<String, String>?>(null) }
+    var newPasswordText by remember { mutableStateOf("") }
+    var isSaving by remember { mutableStateOf(false) }
+
+    var adminPass by remember { mutableStateOf("...") }
+    var chowkingPass by remember { mutableStateOf("...") }
+    var superPass by remember { mutableStateOf("...") }
+
+    LaunchedEffect(Unit) {
+        withContext(Dispatchers.IO) {
+            val aPass = viewModel.prefs.getString("admin_portal_pass", null) ?: "fusion2026"
+            val cPass = viewModel.prefs.getString("chowking_portal_pass", null) ?: "chowking2026"
+            val sPass = viewModel.prefs.getString("superadmin_portal_pass", null) ?: "nocturnal"
+            withContext(Dispatchers.Main) {
+                adminPass = aPass
+                chowkingPass = cPass
+                superPass = sPass
+            }
+        }
+    }
+
+    val filteredEmps = remember(allEmployees, searchQuery) {
+        allEmployees.filter { emp ->
+            val name = "${emp.firstName ?: ""} ${emp.lastName ?: ""}".lowercase()
+            val id = (emp.employeeNo ?: emp.id).lowercase()
+            name.contains(searchQuery.lowercase().trim()) || id.contains(searchQuery.lowercase().trim())
+        }.sortedBy { it.firstName }
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Default.Lock, contentDescription = null, tint = Color(0xFFE65100), modifier = Modifier.size(20.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text("Superadmin Password Changer", fontWeight = FontWeight.Black, fontSize = 15.sp)
+                }
+                IconButton(onClick = onDismiss) { Icon(Icons.Default.Close, null) }
+            }
+        },
+        text = {
+            Column(modifier = Modifier.fillMaxWidth().heightIn(max = 450.dp)) {
+                OutlinedTextField(
+                    value = searchQuery,
+                    onValueChange = { searchQuery = it },
+                    placeholder = { Text("Search account or employee name...", fontSize = 11.sp) },
+                    modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+                    singleLine = true,
+                    leadingIcon = { Icon(Icons.Default.Search, null, modifier = Modifier.size(16.dp)) },
+                    textStyle = MaterialTheme.typography.bodySmall
+                )
+
+                LazyColumn(modifier = Modifier.fillMaxWidth().weight(1f)) {
+                    // 1. SYSTEM ADMIN ACCOUNTS
+                    if (searchQuery.isBlank() || "fusion".contains(searchQuery, ignoreCase = true) || "admin".contains(searchQuery, ignoreCase = true)) {
+                        item {
+                            Card(
+                                modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                                colors = CardDefaults.cardColors(containerColor = Color(0xFFFFF3E0)),
+                                border = BorderStroke(1.dp, Color(0xFFFFE0B2))
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().padding(10.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text("👑 fusion (Admin Fusion)", fontWeight = FontWeight.Black, fontSize = 12.sp, color = Color(0xFFE65100))
+                                        Text("Current Password: $adminPass", fontSize = 10.sp, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, color = Color.DarkGray)
+                                    }
+                                    Button(
+                                        onClick = {
+                                            selectedAccount = Pair("fusion", "Admin Fusion (fusion)")
+                                            newPasswordText = adminPass
+                                        },
+                                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFE65100)),
+                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
+                                    ) {
+                                        Text("Change", fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    if (searchQuery.isBlank() || "chowking".contains(searchQuery, ignoreCase = true)) {
+                        item {
+                            Card(
+                                modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                                colors = CardDefaults.cardColors(containerColor = Color(0xFFFFF3E0)),
+                                border = BorderStroke(1.dp, Color(0xFFFFE0B2))
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().padding(10.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text("👑 chowking (Chowking Admin)", fontWeight = FontWeight.Black, fontSize = 12.sp, color = Color(0xFFE65100))
+                                        Text("Current Password: $chowkingPass", fontSize = 10.sp, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, color = Color.DarkGray)
+                                    }
+                                    Button(
+                                        onClick = {
+                                            selectedAccount = Pair("chowking", "Chowking Admin (chowking)")
+                                            newPasswordText = chowkingPass
+                                        },
+                                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFE65100)),
+                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
+                                    ) {
+                                        Text("Change", fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    if (searchQuery.isBlank() || "nocturnal".contains(searchQuery, ignoreCase = true) || "superadmin".contains(searchQuery, ignoreCase = true)) {
+                        item {
+                            Card(
+                                modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                                colors = CardDefaults.cardColors(containerColor = Color(0xFFECEFF1)),
+                                border = BorderStroke(1.dp, Color(0xFFCFD8DC))
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().padding(10.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text("⚡ nocturnal (Superadmin Nocturnal)", fontWeight = FontWeight.Black, fontSize = 12.sp, color = Color(0xFF37474F))
+                                        Text("Current Password: $superPass", fontSize = 10.sp, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, color = Color.DarkGray)
+                                    }
+                                    Button(
+                                        onClick = {
+                                            selectedAccount = Pair("nocturnal", "Superadmin (nocturnal)")
+                                            newPasswordText = superPass
+                                        },
+                                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF37474F)),
+                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
+                                    ) {
+                                        Text("Change", fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // 2. ALL EMPLOYEES
+                    items(filteredEmps) { emp ->
+                        val empNo = emp.employeeNo ?: emp.id
+                        val fullName = "${emp.firstName ?: ""} ${emp.lastName ?: ""}".trim()
+                        val currPass = emp.portalPassword ?: emp.passwordHash ?: "None"
+
+                        Card(
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp),
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(8.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(fullName, fontWeight = FontWeight.Bold, fontSize = 11.5.sp)
+                                    Text("ID: $empNo • Pass: $currPass", fontSize = 9.5.sp, fontFamily = FontFamily.Monospace, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                                Button(
+                                    onClick = {
+                                        selectedAccount = Pair(empNo, fullName)
+                                        newPasswordText = if (currPass != "None") currPass else ""
+                                    },
+                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+                                    shape = RoundedCornerShape(8.dp)
+                                ) {
+                                    Text("Edit Pass", fontSize = 9.5.sp)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) { Text("Close") }
+        }
+    )
+
+    if (selectedAccount != null) {
+        AlertDialog(
+            onDismissRequest = { selectedAccount = null },
+            title = { Text("Change Password for ${selectedAccount?.second}", fontWeight = FontWeight.Bold, fontSize = 14.sp) },
+            text = {
+                Column {
+                    Text("Type the new password below:", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedTextField(
+                        value = newPasswordText,
+                        onValueChange = { newPasswordText = it },
+                        label = { Text("New Password") },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        val target = selectedAccount?.first
+                        if (target != null && newPasswordText.isNotBlank()) {
+                            isSaving = true
+                            viewModel.changeUserPassword(target, newPasswordText.trim()) { success, msg ->
+                                isSaving = false
+                                if (success) {
+                                    if (target == "fusion") adminPass = newPasswordText.trim()
+                                    if (target == "chowking") chowkingPass = newPasswordText.trim()
+                                    if (target == "nocturnal") superPass = newPasswordText.trim()
+                                    selectedAccount = null
+                                }
+                            }
+                        }
+                    },
+                    enabled = !isSaving && newPasswordText.isNotBlank()
+                ) {
+                    Text(if (isSaving) "Saving..." else "Update Password")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { selectedAccount = null }) { Text("Cancel") }
+            }
+        )
+    }
 }
 
 

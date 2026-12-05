@@ -42,7 +42,7 @@ class AttendanceViewModel(
 ) : ViewModel() {
 
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
-    private val prefs = context.getSharedPreferences("attendance_prefs", Context.MODE_PRIVATE)
+    val prefs = context.getSharedPreferences("attendance_prefs", Context.MODE_PRIVATE)
     private val credentialManager = CredentialManager(context)
 
     val rememberMe = MutableStateFlow(credentialManager.rememberMe)
@@ -357,57 +357,85 @@ class AttendanceViewModel(
 
     fun login(employeeNo: String, passwordHash: String, onResult: (Boolean, String?) -> Unit) {
         viewModelScope.launch {
-            // Secure Admin Login from Supabase Settings / Local Preferences
-            val adminUser = prefs.getString("admin_username", null)
-                ?: supabaseSync.getSetting("admin_username")
-                ?: "fusion"
-            val adminPass = prefs.getString("admin_portal_pass", null)
-                ?: supabaseSync.getSetting("admin_portal_pass")
-                ?: ""
-            val chowkingUser = prefs.getString("chowking_username", null)
-                ?: supabaseSync.getSetting("chowking_username")
-                ?: "chowking"
-            val chowkingPass = prefs.getString("chowking_portal_pass", null)
-                ?: supabaseSync.getSetting("chowking_portal_pass")
-                ?: ""
+            _syncStatus.value = "Authenticating..."
+            val cleanUser = employeeNo.trim().lowercase()
 
-            val isAdminMatched = (employeeNo == adminUser || employeeNo == chowkingUser) &&
-                ((adminPass.isNotBlank() && passwordHash == adminPass) || 
-                 (chowkingPass.isNotBlank() && passwordHash == chowkingPass))
+            // 1. Fetch live admin settings from Supabase FIRST (Primary Source of Truth)
+            val remoteAdminPass = supabaseSync.getSetting("admin_portal_pass")
+            val remoteChowkingPass = supabaseSync.getSetting("chowking_portal_pass")
+            val remoteSuperPass = supabaseSync.getSetting("superadmin_portal_pass")
 
-            if (isAdminMatched) {
-                
-                val existing = repository.getEmployeeByNo(employeeNo)
-                val admin = if (existing != null) {
-                    if (existing.isAdmin != true || existing.passwordHash != passwordHash) {
+            // Update local prefs with live Supabase values if available
+            if (!remoteAdminPass.isNullOrBlank()) {
+                prefs.edit().putString("admin_portal_pass", remoteAdminPass).apply()
+            }
+            if (!remoteChowkingPass.isNullOrBlank()) {
+                prefs.edit().putString("chowking_portal_pass", remoteChowkingPass).apply()
+            }
+            if (!remoteSuperPass.isNullOrBlank()) {
+                prefs.edit().putString("superadmin_portal_pass", remoteSuperPass).apply()
+            }
+
+            // Determine valid current passwords
+            val currentAdminPass = remoteAdminPass?.takeIf { it.isNotBlank() }
+                ?: prefs.getString("admin_portal_pass", null)
+                ?: "fusion2026"
+
+            val currentChowkingPass = remoteChowkingPass?.takeIf { it.isNotBlank() }
+                ?: prefs.getString("chowking_portal_pass", null)
+                ?: "chowking2026"
+
+            val currentSuperPass = remoteSuperPass?.takeIf { it.isNotBlank() }
+                ?: prefs.getString("superadmin_portal_pass", null)
+                ?: "nocturnal"
+
+            // Check if user is logging in as Admin/Superadmin
+            val isAdminUser = cleanUser == "fusion" || cleanUser == "admin" || cleanUser == "chowking" || cleanUser == "nocturnal" || cleanUser == "superadmin"
+
+            if (isAdminUser) {
+                val isMatched = when (cleanUser) {
+                    "fusion", "admin" -> passwordHash == currentAdminPass
+                    "chowking" -> passwordHash == currentChowkingPass || passwordHash == currentAdminPass
+                    "nocturnal", "superadmin" -> passwordHash == currentSuperPass
+                    else -> false
+                }
+
+                if (isMatched) {
+                    val targetEmpNo = if (cleanUser == "nocturnal" || cleanUser == "superadmin") "nocturnal" else if (cleanUser == "chowking") "chowking" else "fusion"
+                    val existing = repository.getEmployeeByNo(targetEmpNo)
+                    val admin = if (existing != null) {
                         val updated = existing.copy(isAdmin = true, passwordHash = passwordHash)
                         repository.updateEmployee(updated)
                         updated
-                    } else existing
+                    } else {
+                        Employee(
+                            id = targetEmpNo,
+                            employeeNo = targetEmpNo,
+                            passwordHash = passwordHash,
+                            firstName = if (targetEmpNo == "nocturnal") "Super" else "Admin",
+                            lastName = if (targetEmpNo == "nocturnal") "Admin" else "Fusion",
+                            email = "$targetEmpNo@admin.com",
+                            phoneNumber = "0000",
+                            department = "Management",
+                            position = "Administrator",
+                            isAdmin = true
+                        ).also { repository.insertEmployee(it) }
+                    }
+
+                    _loggedInEmployee.value = admin
+                    _loginStatus.value = "Login Successful"
+                    if (rememberMe.value) {
+                        credentialManager.saveCredentials(employeeNo, passwordHash)
+                    }
+                    onResult(true, null)
+                    return@launch
                 } else {
-                    Employee(
-                        id = employeeNo,
-                        employeeNo = employeeNo,
-                        passwordHash = passwordHash,
-                        firstName = if (employeeNo == adminUser) "Admin" else "Chowking",
-                        lastName = if (employeeNo == adminUser) "Fusion" else "Admin",
-                        email = "$employeeNo@admin.com",
-                        phoneNumber = "0000",
-                        department = "Management",
-                        position = "Administrator",
-                        isAdmin = true
-                    ).also { repository.insertEmployee(it) }
+                    onResult(false, "Invalid Admin Password")
+                    return@launch
                 }
-                
-                _loggedInEmployee.value = admin
-                _loginStatus.value = "Login Successful"
-                if (rememberMe.value) {
-                    credentialManager.saveCredentials(employeeNo, passwordHash)
-                }
-                onResult(true, null)
-                return@launch
             }
 
+            // Standard Employee Login
             val employee = repository.getEmployeeByNo(employeeNo)
             if (employee != null && employee.passwordHash == passwordHash) {
                 _loggedInEmployee.value = employee
@@ -785,6 +813,57 @@ class AttendanceViewModel(
 
     // --- OTHER METHODS ---
 
+    fun changeUserPassword(targetAccountOrEmpNo: String, newPasswordHash: String, onResult: (Boolean, String?) -> Unit) {
+        viewModelScope.launch {
+            try {
+                _syncStatus.value = "Updating password..."
+                val targetClean = targetAccountOrEmpNo.trim().lowercase()
+
+                if (targetClean == "fusion" || targetClean == "admin") {
+                    supabaseSync.saveSetting("admin_portal_pass", newPasswordHash)
+                    prefs.edit().putString("admin_portal_pass", newPasswordHash).apply()
+
+                    val emp = repository.getEmployeeByNo("fusion") ?: repository.getEmployeeByNo("admin")
+                    if (emp != null) {
+                        repository.updateEmployee(emp.copy(passwordHash = newPasswordHash, portalPassword = newPasswordHash))
+                    }
+                } else if (targetClean == "chowking") {
+                    supabaseSync.saveSetting("chowking_portal_pass", newPasswordHash)
+                    prefs.edit().putString("chowking_portal_pass", newPasswordHash).apply()
+
+                    val emp = repository.getEmployeeByNo("chowking")
+                    if (emp != null) {
+                        repository.updateEmployee(emp.copy(passwordHash = newPasswordHash, portalPassword = newPasswordHash))
+                    }
+                } else if (targetClean == "nocturnal" || targetClean == "superadmin") {
+                    supabaseSync.saveSetting("superadmin_portal_pass", newPasswordHash)
+                    prefs.edit().putString("superadmin_portal_pass", newPasswordHash).apply()
+
+                    val emp = repository.getEmployeeByNo("nocturnal")
+                    if (emp != null) {
+                        repository.updateEmployee(emp.copy(passwordHash = newPasswordHash, portalPassword = newPasswordHash))
+                    }
+                } else {
+                    val emp = repository.getEmployeeByNo(targetAccountOrEmpNo) ?: repository.getEmployeeById(targetAccountOrEmpNo)
+                    if (emp != null) {
+                        val updated = emp.copy(passwordHash = newPasswordHash, portalPassword = newPasswordHash)
+                        repository.updateEmployee(updated)
+                        uploadEmployeeData(emp.id)
+                    } else {
+                        onResult(false, "Employee not found: $targetAccountOrEmpNo")
+                        return@launch
+                    }
+                }
+
+                _syncStatus.value = "Password updated"
+                onResult(true, "Password updated successfully")
+            } catch (e: Exception) {
+                Log.e("AttendanceViewModel", "Change password failed: ${e.message}")
+                onResult(false, "Failed to update password: ${e.message}")
+            }
+        }
+    }
+
     fun uploadProfileImage(employeeId: String, contentResolver: ContentResolver, uri: Uri, onComplete: ((Boolean) -> Unit)? = null) {
         viewModelScope.launch {
             try {
@@ -886,11 +965,37 @@ class AttendanceViewModel(
     fun markAttendance(employeeId: String, date: String, statusNotes: Map<AttendanceStatus, String?>) {
         viewModelScope.launch {
             _syncStatus.value = "Updating attendance..."
+
+            // Check previous attendance status for SUSPENDED calculation
+            val oldRecords = repository.allAttendanceRecords.first().filter { (it.employeeId == employeeId || it.employeeId == (allEmployees.value.find { e -> e.id == employeeId }?.employeeNo)) && it.date == date }
+            val wasSuspended = oldRecords.any { it.status == AttendanceStatus.SUSPENDED }
+            val isNowSuspended = statusNotes.containsKey(AttendanceStatus.SUSPENDED)
+
             repository.deleteAttendance(employeeId, date)
             statusNotes.forEach { (status, note) ->
                 repository.insertAttendance(AttendanceRecord(employeeId = employeeId, date = date, status = status, note = note))
             }
             logActivity("Mark Attendance", "Emp: $employeeId, Date: $date, Status: ${statusNotes.keys.joinToString()}")
+
+            // Suspension Days Auto-Deduction & Return Logic
+            if (wasSuspended != isNowSuspended) {
+                val emp = repository.getEmployeeById(employeeId) ?: allEmployees.value.find { it.id == employeeId }
+                if (emp != null) {
+                    val currentPending = emp.pendingSuspensionDays ?: 0
+                    val newPending = if (!wasSuspended && isNowSuspended) {
+                        (currentPending - 1).coerceAtLeast(0) // Deduct 1 day when suspended
+                    } else {
+                        currentPending + 1 // Return 1 day back when suspension is removed
+                    }
+                    val updatedEmp = emp.copy(pendingSuspensionDays = newPending)
+                    repository.updateEmployee(updatedEmp)
+
+                    val currLog = _loggedInEmployee.value
+                    if (currLog != null && (currLog.id == employeeId || currLog.employeeNo == employeeId)) {
+                        _loggedInEmployee.value = currLog.copy(pendingSuspensionDays = newPending)
+                    }
+                }
+            }
 
             // Auto-DA for ABSENT
             if (statusNotes.containsKey(AttendanceStatus.ABSENT)) {
@@ -958,14 +1063,30 @@ class AttendanceViewModel(
     fun deleteAttendance(employeeId: String, date: String) {
         viewModelScope.launch {
             _syncStatus.value = "Deleting attendance..."
-            val emp = repository.getEmployeeById(employeeId)
+            val emp = repository.getEmployeeById(employeeId) ?: allEmployees.value.find { it.id == employeeId }
             val empNo = emp?.employeeNo ?: employeeId
+
+            // Check if deleted attendance was SUSPENDED to return 1 day back
+            val oldRecords = repository.allAttendanceRecords.first().filter { (it.employeeId == employeeId || it.employeeId == empNo) && it.date == date }
+            val wasSuspended = oldRecords.any { it.status == AttendanceStatus.SUSPENDED }
             
             // Delete from server first
             supabaseSync.deleteAttendanceRemote(empNo, date)
             
             // Then delete locally
             repository.deleteAttendance(employeeId, date)
+
+            if (wasSuspended && emp != null) {
+                val currentPending = emp.pendingSuspensionDays ?: 0
+                val newPending = currentPending + 1
+                val updatedEmp = emp.copy(pendingSuspensionDays = newPending)
+                repository.updateEmployee(updatedEmp)
+
+                val currLog = _loggedInEmployee.value
+                if (currLog != null && (currLog.id == employeeId || currLog.employeeNo == employeeId)) {
+                    _loggedInEmployee.value = currLog.copy(pendingSuspensionDays = newPending)
+                }
+            }
             
             uploadEmployeeData(employeeId) {
                 _syncStatus.value = if (it) "Deletion synced" else "Deleted locally"

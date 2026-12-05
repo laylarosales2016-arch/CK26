@@ -9,7 +9,7 @@ import kotlinx.serialization.SerialName
 
 @Serializable
 enum class AttendanceStatus {
-    IR, ABSENT, LATE, OVERBREAK, RTW, RD
+    IR, ABSENT, LATE, OVERBREAK, RTW, RD, SUSPENDED
 }
 
 @Entity(

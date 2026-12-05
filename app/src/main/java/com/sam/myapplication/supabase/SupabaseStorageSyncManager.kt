@@ -146,8 +146,8 @@ class SupabaseStorageSyncManager(
                 if (lum >= threshold) {
                     pixels[i] = android.graphics.Color.TRANSPARENT
                 } else {
-                    val alpha = (((threshold - lum).toFloat() / (threshold - minLuminance).coerceAtLeast(1)) * 255).toInt().coerceIn(160, 255)
-                    pixels[i] = android.graphics.Color.argb(alpha, 10, 10, 12)
+                    // Pure rich solid black ink for maximum darkness
+                    pixels[i] = android.graphics.Color.argb(255, 0, 0, 0)
                 }
             }
 
