@@ -1762,6 +1762,48 @@ class AttendanceViewModel(
         return repository.getAppraisalsForEmployee(employeeId)
     }
 
+    // Training & Certification
+    fun getTrainingRecordsForEmployee(employeeId: String): Flow<List<TrainingRecord>> {
+        return repository.getTrainingRecordsForEmployee(employeeId)
+    }
+
+    fun saveTrainingRecord(record: TrainingRecord) {
+        viewModelScope.launch {
+            _syncStatus.value = "Saving training record..."
+            repository.insertTrainingRecord(record)
+            logActivity("Save Training Record", "Trainee ID: ${record.employeeId}, Module: ${record.moduleName}")
+
+            // Auto-update employee's certification status if score >= 70% or certified
+            val isPassed = record.isCertified || record.percentageTake1 >= 70 || record.percentageTake2 >= 70
+            if (isPassed) {
+                val emp = repository.getEmployeeById(record.employeeId)
+                if (emp != null) {
+                    val currentCerts = emp.certifiedPositions?.toMutableList() ?: mutableListOf()
+                    val certName = if (record.position.isNullOrBlank()) "Cashier" else record.position!!
+                    if (!currentCerts.contains(certName)) {
+                        currentCerts.add(certName)
+                    }
+                    val updated = emp.copy(
+                        isCertified = true,
+                        certifiedPositions = currentCerts
+                    )
+                    repository.updateEmployee(updated)
+                    uploadEmployeeData(updated.id)
+                }
+            }
+            _syncStatus.value = "Training record saved"
+        }
+    }
+
+    fun deleteTrainingRecord(record: TrainingRecord) {
+        viewModelScope.launch {
+            _syncStatus.value = "Deleting training record..."
+            repository.deleteTrainingRecord(record)
+            logActivity("Delete Training Record", "Trainee ID: ${record.employeeId}, Module: ${record.moduleName}")
+            _syncStatus.value = "Training record deleted"
+        }
+    }
+
     fun saveAppraisal(appraisal: AppraisalRecord) {
         viewModelScope.launch {
             repository.insertAppraisal(appraisal)

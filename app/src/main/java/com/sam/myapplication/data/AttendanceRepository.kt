@@ -12,7 +12,8 @@ class AttendanceRepository(
     private val daDao: DADao,
     private val activityLogDao: ActivityLogDao,
     private val scheduleDao: ScheduleDao,
-    private val appraisalDao: AppraisalDao
+    private val appraisalDao: AppraisalDao,
+    private val trainingDao: TrainingDao
 ) {
     val allEmployees: Flow<List<Employee>> = employeeDao.getAllEmployees()
 
@@ -209,6 +210,13 @@ class AttendanceRepository(
     suspend fun insertAppraisal(appraisal: AppraisalRecord) = appraisalDao.insert(appraisal)
     suspend fun deleteAppraisal(appraisal: AppraisalRecord) = appraisalDao.delete(appraisal)
     suspend fun deleteAllAppraisalsForEmployee(employeeId: String) = appraisalDao.deleteAllForEmployee(employeeId)
+
+    // Training methods
+    fun getTrainingRecordsForEmployee(employeeId: String) = trainingDao.getTrainingRecordsForEmployee(employeeId)
+    val allTrainingRecords = trainingDao.getAllTrainingRecords()
+    suspend fun insertTrainingRecord(record: TrainingRecord) = trainingDao.insertTrainingRecord(record)
+    suspend fun deleteTrainingRecord(record: TrainingRecord) = trainingDao.deleteTrainingRecord(record)
+    suspend fun clearAllTrainingRecords() = trainingDao.clearAllTrainingRecords()
 
     suspend fun saveScheduleSafe(schedule: EmployeeSchedule) {
         val existing = scheduleDao.getScheduleSync(schedule.employeeId, schedule.date)

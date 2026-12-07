@@ -29,7 +29,8 @@ class SyncWorker(
                 database.daDao(),
                 database.activityLogDao(),
                 database.scheduleDao(),
-                database.appraisalDao()
+                database.appraisalDao(),
+                database.trainingDao()
             )
             val supabaseSync = SupabaseSyncManager(repository, applicationContext)
             

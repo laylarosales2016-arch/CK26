@@ -34,7 +34,8 @@ class MainActivity : FragmentActivity() {
             database.daDao(),
             database.activityLogDao(),
             database.scheduleDao(),
-            database.appraisalDao()
+            database.appraisalDao(),
+            database.trainingDao()
         ) 
     }
     private val authService by lazy { GoogleAuthService(applicationContext) }

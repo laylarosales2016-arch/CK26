@@ -55,6 +55,7 @@ import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Backup
 import androidx.compose.material.icons.filled.Build
+import androidx.compose.material.icons.filled.School
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Gavel
@@ -1236,6 +1237,8 @@ fun EmployeeListScreen(
     var showMedalCountdownDialog by rememberSaveable { mutableStateOf(false) }
     var showAppraisalDialog by rememberSaveable { mutableStateOf(false) }
     var targetAppraisalEmployee by remember { mutableStateOf<Employee?>(null) }
+    var showTrainingDialog by rememberSaveable { mutableStateOf(false) }
+    var targetTrainingEmployee by remember { mutableStateOf<Employee?>(null) }
     var imageRefreshKey by remember { mutableLongStateOf(System.currentTimeMillis()) }
 
     // Pre-calculate medals for the list
@@ -1357,6 +1360,24 @@ fun EmployeeListScreen(
                 viewModel.saveAppraisal(newRecord)
             },
             onDismiss = { targetAppraisalEmployee = null }
+        )
+    }
+
+    if (showTrainingDialog) {
+        PerformanceAppraisalPicker(
+            employees = employees,
+            onEmployeeSelected = { emp ->
+                targetTrainingEmployee = emp
+            },
+            onDismiss = { showTrainingDialog = false }
+        )
+    }
+
+    if (targetTrainingEmployee != null) {
+        com.sam.myapplication.ui.TrainingCertificationDialog(
+            employee = targetTrainingEmployee!!,
+            viewModel = viewModel,
+            onDismiss = { targetTrainingEmployee = null }
         )
     }
 
@@ -2257,6 +2278,14 @@ fun EmployeeListScreen(
                                                 showAppraisalDialog = true
                                             },
                                             leadingIcon = { Icon(Icons.Default.Assignment, null) }
+                                        )
+                                        DropdownMenuItem(
+                                            text = { Text("Training & Certification (TKS)") },
+                                            onClick = {
+                                                showMenu = false
+                                                showTrainingDialog = true
+                                            },
+                                            leadingIcon = { Icon(Icons.Default.School, null, tint = Color(0xFFCC0000)) }
                                         )
                                         if (loggedInEmployee?.isAdmin == true) {
                                             DropdownMenuItem(
@@ -4299,6 +4328,7 @@ fun EmployeeDetailScreen(
     var showAppraisalDialog by rememberSaveable { mutableStateOf(false) }
     var showAppraisalHistory by remember { mutableStateOf(false) }
     var targetAppraisalEmployee by remember { mutableStateOf<Employee?>(null) }
+    var targetTrainingEmployee by remember { mutableStateOf<Employee?>(null) }
     var targetAppraisalRecord by remember { mutableStateOf<AppraisalRecord?>(null) }
     var showAppraisalDeleteConfirmation by remember { mutableStateOf(false) }
     var imageRefreshKey by remember { mutableLongStateOf(0L) }
@@ -4389,6 +4419,14 @@ fun EmployeeDetailScreen(
                 showAppraisalDeleteConfirmation = true
             },
             onDismiss = { targetAppraisalRecord = null }
+        )
+    }
+
+    if (targetTrainingEmployee != null) {
+        com.sam.myapplication.ui.TrainingCertificationDialog(
+            employee = targetTrainingEmployee!!,
+            viewModel = viewModel,
+            onDismiss = { targetTrainingEmployee = null }
         )
     }
 
@@ -5048,6 +5086,14 @@ fun EmployeeDetailScreen(
                                     targetAppraisalEmployee = employee
                                 },
                                 leadingIcon = { Icon(Icons.Default.Assignment, null) }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Training & Certification (TKS)") },
+                                onClick = {
+                                    showDetailMenu = false
+                                    targetTrainingEmployee = employee
+                                },
+                                leadingIcon = { Icon(Icons.Default.School, null, tint = Color(0xFFCC0000)) }
                             )
                             DropdownMenuItem(
                                 text = { Text("Logout") },
