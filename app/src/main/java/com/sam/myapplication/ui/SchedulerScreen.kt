@@ -655,13 +655,18 @@ fun EmployeeScheduleRow(
                 val shiftText = (schedule?.scheduleText ?: schedule?.tag ?: "").trim()
                 val textLower = shiftText.lowercase()
 
-                val boxColor = schedule?.color?.let { Color(it) } ?: when (schedule?.tag) {
-                    "RD", "RRD", "VL" -> Color(0xFF64B5F6)
-                    "SICK", "SL" -> Color(0xFFE57373)
-                    "NS" -> Color(0xFFFFB74D)
+                val isAbsent = schedule?.superscript?.equals("absent", ignoreCase = true) == true ||
+                               schedule?.tag?.equals("absent", ignoreCase = true) == true ||
+                               shiftText.equals("absent", ignoreCase = true)
+
+                val boxColor = schedule?.color?.let { Color(it) } ?: when {
+                    isAbsent -> Color(0xFFE57373)
+                    schedule?.tag in listOf("RD", "RRD", "VL") -> Color(0xFF64B5F6)
+                    schedule?.tag in listOf("SICK", "SL") -> Color(0xFFE57373)
+                    schedule?.tag == "NS" -> Color(0xFFFFB74D)
                     else -> Color.White
                 }
-                val boxFontColor = schedule?.fontColor?.let { Color(it) } ?: if (schedule?.tag != null && schedule.tag != "HIDDEN") Color.White else Color.Black
+                val boxFontColor = schedule?.fontColor?.let { Color(it) } ?: if (isAbsent || (schedule?.tag != null && schedule.tag != "HIDDEN")) Color.White else Color.Black
 
                 Box(modifier = Modifier.weight(1f).fillMaxHeight().background(boxColor).border(0.5.dp, Color.Black).clickable { onClick(date) }.padding(if (isLandscape) 1.dp else 2.dp), contentAlignment = Alignment.Center) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
@@ -826,9 +831,9 @@ fun ScheduleEditDialog(employee: Employee, date: LocalDate, currentSchedule: Emp
             Spacer(Modifier.height(4.dp))
             Text("Mini Tag / Superscript:", fontWeight = FontWeight.Bold, fontSize = 11.sp)
             var superText by remember { mutableStateOf(currentSchedule?.superscript ?: "") }
-            OutlinedTextField(value = superText, onValueChange = { superText = it; if (currentSchedule != null) onSave(currentSchedule.copy(superscript = it)) }, label = { Text("e.g. RTF, DP, CA, DJ, Kiosk, 2nd TC", fontSize = 9.sp) }, modifier = Modifier.fillMaxWidth().height(50.dp), singleLine = true)
+            OutlinedTextField(value = superText, onValueChange = { superText = it; if (currentSchedule != null) onSave(currentSchedule.copy(superscript = it)) }, label = { Text("e.g. RTF, DP, CA, DJ, Kiosk, 2nd TC, Absent", fontSize = 9.sp) }, modifier = Modifier.fillMaxWidth().height(50.dp), singleLine = true)
             FlowRow(modifier = Modifier.padding(vertical = 2.dp), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                listOf("RTF", "DP", "CA", "DJ", "Kiosk", "2nd TC").forEach { tag ->
+                listOf("RTF", "DP", "CA", "DJ", "Kiosk", "2nd TC", "Absent").forEach { tag ->
                     AssistChip(
                         onClick = {
                             superText = tag
@@ -843,11 +848,11 @@ fun ScheduleEditDialog(employee: Employee, date: LocalDate, currentSchedule: Emp
             Spacer(Modifier.height(4.dp))
             Text("Quick Tags:", fontWeight = FontWeight.Bold, fontSize = 11.sp)
             FlowRow(modifier = Modifier.padding(vertical = 2.dp), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                listOf("RD", "RRD", "VL", "SL", "SICK", "NS", "OFF", "VACANT").forEach { tag ->
+                listOf("RD", "RRD", "VL", "SL", "SICK", "NS", "OFF", "VACANT", "ABSENT").forEach { tag ->
                     val btnBg = when(tag) {
                         "RD", "RRD" -> Color(0xFF1E88E5)
                         "VL", "SL" -> Color(0xFF2E7D32)
-                        "SICK" -> Color(0xFFC62828)
+                        "SICK", "ABSENT" -> Color(0xFFC62828)
                         "NS" -> Color(0xFFE65100)
                         else -> Color(0xFF546E7A)
                     }

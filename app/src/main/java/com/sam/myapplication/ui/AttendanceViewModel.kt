@@ -1843,7 +1843,16 @@ class AttendanceViewModel(
                     
                     for (date in weekDates) {
                         val sched = allSchedules.find { it.employeeId == emp.id && it.date == date.toString() }
-                        if (sched?.tag == "RD" || sched?.tag == "RRD") {
+                        val isAbsent = sched?.superscript?.trim()?.equals("absent", ignoreCase = true) == true ||
+                                       sched?.tag?.trim()?.equals("absent", ignoreCase = true) == true ||
+                                       sched?.scheduleText?.trim()?.equals("absent", ignoreCase = true) == true ||
+                                       sched?.scheduleText?.trim()?.contains("absent", ignoreCase = true) == true
+
+                        if (isAbsent) {
+                            html.append("<td class=\"data-cell\" style=\"background-color:#FFCDD2; color:#CC0000; font-weight:bold;\">ABSENT</td>")
+                            html.append("<td class=\"data-cell\" style=\"background-color:#FFCDD2; color:#CC0000; font-weight:bold;\">ABSENT</td>")
+                            html.append("<td class=\"data-cell\" style=\"background-color:#FFCDD2; color:#CC0000; font-weight:bold;\">0</td>")
+                        } else if (sched?.tag == "RD" || sched?.tag == "RRD") {
                             html.append("<td class=\"data-cell\">RD</td>")
                             html.append("<td class=\"data-cell\">RD</td>")
                             html.append("<td class=\"data-cell\">RD</td>")

@@ -6705,17 +6705,24 @@
             return (a.first_name || '').localeCompare(b.first_name || '');
         });
 
-        function calculateBreaklistHours(schedText) {
-            if (!schedText || typeof schedText !== 'string') return { mnhr: '', overtime: '', has1HrBreak: false, isSick: false };
-            const clean = schedText.trim().toLowerCase();
+        function calculateBreaklistHours(schedText, superscript, tag) {
+            const superClean = (superscript || '').trim().toLowerCase();
+            const tagClean = (tag || '').trim().toLowerCase();
+            const clean = (schedText || '').trim().toLowerCase();
 
-            if (clean === 'sick' || clean.includes('sick')) {
-                return { mnhr: '', overtime: '', has1HrBreak: false, isSick: true };
+            if (superClean === 'absent' || tagClean === 'absent' || clean === 'absent' || clean.includes('absent')) {
+                return { mnhr: '0', overtime: '', has1HrBreak: false, isSick: false, isAbsent: true };
             }
 
-            if (clean === 'rd' || clean === 'rrd' || clean === 'vl' || clean === 'sl' || clean === 'off' || clean === 'ns' || clean === 'vacant') {
-                return { mnhr: '', overtime: '', has1HrBreak: false, isSick: false };
+            if (clean === 'sick' || clean.includes('sick') || tagClean === 'sick' || tagClean === 'sl') {
+                return { mnhr: '', overtime: '', has1HrBreak: false, isSick: true, isAbsent: false };
             }
+
+            if (clean === 'rd' || clean === 'rrd' || clean === 'vl' || clean === 'sl' || clean === 'off' || clean === 'ns' || clean === 'vacant' || tagClean === 'rd' || tagClean === 'rrd' || tagClean === 'vl' || tagClean === 'off' || tagClean === 'ns' || tagClean === 'vacant') {
+                return { mnhr: '', overtime: '', has1HrBreak: false, isSick: false, isAbsent: false };
+            }
+
+            if (!schedText || typeof schedText !== 'string') return { mnhr: '', overtime: '', has1HrBreak: false, isSick: false, isAbsent: false };
 
             const match = clean.match(/(\d{1,2})-(\d{1,2})/);
             if (match) {
@@ -6733,12 +6740,13 @@
                         mnhr: regularMnhr.toString(),
                         overtime: otHours > 0 ? otHours.toString() : '',
                         has1HrBreak: true,
-                        isSick: false
+                        isSick: false,
+                        isAbsent: false
                     };
                 }
             }
 
-            return { mnhr: '8', overtime: '', has1HrBreak: true, isSick: false };
+            return { mnhr: '8', overtime: '', has1HrBreak: true, isSick: false, isAbsent: false };
         }
 
         function renderRow(emp) {
@@ -6746,19 +6754,20 @@
             const fullName = `${emp.first_name || ''} ${emp.middle_name || ''} ${emp.last_name || ''}`.replace(/\s+/g, ' ').trim().toUpperCase();
 
             let schedText = '';
+            let sObj = null;
             if (window.weeklySchedules && Array.isArray(window.weeklySchedules)) {
-                const s = window.weeklySchedules.find(item => item.employee_id === empNo && item.date === selectedDateStr);
-                if (s) schedText = s.schedule_text || s.tag || '';
+                sObj = window.weeklySchedules.find(item => item.employee_id === empNo && item.date === selectedDateStr);
+                if (sObj) schedText = sObj.schedule_text || sObj.tag || '';
             }
 
-            const h = calculateBreaklistHours(schedText);
+            const h = calculateBreaklistHours(schedText, sObj ? sObj.superscript : null, sObj ? sObj.tag : null);
             if (h.isSick) return '';
 
             const coffeeRec = coffeeBreaksMap[`${empNo}_${selectedDateStr}`] || null;
             const timeOut = coffeeRec && coffeeRec.time_out ? coffeeRec.time_out : '';
             const timeIn = coffeeRec && coffeeRec.time_in ? coffeeRec.time_in : '';
 
-            const isWorkingShift = Boolean(h.mnhr && h.mnhr !== '0' && h.mnhr !== '' && !h.isSick);
+            const isWorkingShift = Boolean(h.mnhr && h.mnhr !== '0' && h.mnhr !== '' && !h.isSick && !h.isAbsent);
 
             let sigHtml = '';
             if (isWorkingShift) {
@@ -6766,12 +6775,16 @@
                 sigHtml = `<div style="position: relative; height: 18px; width: 80px; margin: 0 auto; overflow: hidden;"><img src="${sigUri}" style="position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); max-height: 18px; max-width: 80px; object-fit: contain; mix-blend-mode: multiply;" onerror="this.style.display='none'"></div>`;
             }
 
+            const displaySched = h.isAbsent ? (schedText ? `${schedText} (ABSENT)` : 'ABSENT') : schedText;
+            const schedStyle = h.isAbsent ? 'background-color: #ffcdd2; color: #cc0000; font-weight: bold;' : 'color: #1565c0;';
+            const mnhrStyle = h.isAbsent ? 'background-color: #ffcdd2; color: #cc0000; font-weight: bold;' : '';
+
             return `
                 <tr style="height: 24px; max-height: 24px;">
                     <td style="border: 1px solid #000; text-align: center; font-size: 9px; font-family: monospace; font-weight: bold; vertical-align: middle; padding: 1px 2px 5px 2px; line-height: 1.0;">${empNo}</td>
                     <td style="border: 1px solid #000; font-size: 9px; font-weight: bold; text-transform: uppercase; white-space: nowrap; vertical-align: middle; padding: 1px 6px 5px 6px; line-height: 1.0;">${fullName}</td>
-                    <td style="border: 1px solid #000; text-align: center; font-size: 9px; font-weight: bold; color: #1565c0; vertical-align: middle; padding: 1px 2px 5px 2px; line-height: 1.0;">${schedText}</td>
-                    <td style="border: 1px solid #000; text-align: center; font-size: 9px; font-weight: bold; vertical-align: middle; padding: 1px 2px 5px 2px; line-height: 1.0;">${h.mnhr}</td>
+                    <td style="border: 1px solid #000; text-align: center; font-size: 9px; font-weight: bold; ${schedStyle} vertical-align: middle; padding: 1px 2px 5px 2px; line-height: 1.0;">${displaySched}</td>
+                    <td style="border: 1px solid #000; text-align: center; font-size: 9px; font-weight: bold; ${mnhrStyle} vertical-align: middle; padding: 1px 2px 5px 2px; line-height: 1.0;">${h.mnhr}</td>
                     <td style="border: 1px solid #000; text-align: center; font-size: 9px; font-weight: bold; color: #cc0000; vertical-align: middle; padding: 1px 2px 5px 2px; line-height: 1.0;">${h.overtime}</td>
                     <td style="border: 1px solid #000; text-align: center; font-size: 8.5px; font-mono; vertical-align: middle; padding: 1px 2px 5px 2px; line-height: 1.0;">${timeOut}</td>
                     <td style="border: 1px solid #000; text-align: center; font-size: 8.5px; font-mono; color: #16a34a; vertical-align: middle; padding: 1px 2px 5px 2px; line-height: 1.0;">${timeIn}</td>
@@ -6993,17 +7006,24 @@
                 return (a.first_name || '').localeCompare(b.first_name || '');
             });
 
-            function calculateBreaklistHours(schedText) {
-                if (!schedText || typeof schedText !== 'string') return { mnhr: '', overtime: '', has1HrBreak: false, isSick: false };
-                const clean = schedText.trim().toLowerCase();
+            function calculateBreaklistHours(schedText, superscript, tag) {
+                const superClean = (superscript || '').trim().toLowerCase();
+                const tagClean = (tag || '').trim().toLowerCase();
+                const clean = (schedText || '').trim().toLowerCase();
 
-                if (clean === 'sick' || clean.includes('sick')) {
-                    return { mnhr: '', overtime: '', has1HrBreak: false, isSick: true };
+                if (superClean === 'absent' || tagClean === 'absent' || clean === 'absent' || clean.includes('absent')) {
+                    return { mnhr: '0', overtime: '', has1HrBreak: false, isSick: false, isAbsent: true };
                 }
 
-                if (clean === 'rd' || clean === 'rrd' || clean === 'vl' || clean === 'sl' || clean === 'off' || clean === 'ns' || clean === 'vacant') {
-                    return { mnhr: '', overtime: '', has1HrBreak: false, isSick: false };
+                if (clean === 'sick' || clean.includes('sick') || tagClean === 'sick' || tagClean === 'sl') {
+                    return { mnhr: '', overtime: '', has1HrBreak: false, isSick: true, isAbsent: false };
                 }
+
+                if (clean === 'rd' || clean === 'rrd' || clean === 'vl' || clean === 'sl' || clean === 'off' || clean === 'ns' || clean === 'vacant' || tagClean === 'rd' || tagClean === 'rrd' || tagClean === 'vl' || tagClean === 'off' || tagClean === 'ns' || tagClean === 'vacant') {
+                    return { mnhr: '', overtime: '', has1HrBreak: false, isSick: false, isAbsent: false };
+                }
+
+                if (!schedText || typeof schedText !== 'string') return { mnhr: '', overtime: '', has1HrBreak: false, isSick: false, isAbsent: false };
 
                 const match = clean.match(/(\d{1,2})-(\d{1,2})/);
                 if (match) {
@@ -7021,12 +7041,13 @@
                             mnhr: regularMnhr.toString(),
                             overtime: otHours > 0 ? otHours.toString() : '',
                             has1HrBreak: true,
-                            isSick: false
+                            isSick: false,
+                            isAbsent: false
                         };
                     }
                 }
 
-                return { mnhr: '8', overtime: '', has1HrBreak: true, isSick: false };
+                return { mnhr: '8', overtime: '', has1HrBreak: true, isSick: false, isAbsent: false };
             }
 
             let html = `<table border="1" style="border-collapse: collapse; width: 100%; margin-bottom: 20px;">`;
@@ -7052,12 +7073,13 @@
                 const empNo = emp.employee_no || emp.id || '';
                 const fullName = `${emp.first_name || ''} ${emp.middle_name || ''} ${emp.last_name || ''}`.replace(/\s+/g, ' ').trim().toUpperCase();
                 let schedText = '';
+                let sObj = null;
                 if (window.weeklySchedules && Array.isArray(window.weeklySchedules)) {
-                    const s = window.weeklySchedules.find(item => item.employee_id === empNo && item.date === selectedDateStr);
-                    if (s) schedText = s.schedule_text || s.tag || '';
+                    sObj = window.weeklySchedules.find(item => item.employee_id === empNo && item.date === selectedDateStr);
+                    if (sObj) schedText = sObj.schedule_text || sObj.tag || '';
                 }
 
-                const h = calculateBreaklistHours(schedText);
+                const h = calculateBreaklistHours(schedText, sObj ? sObj.superscript : null, sObj ? sObj.tag : null);
                 if (h.isSick) return '';
 
                 const mnhrVal = parseInt(h.mnhr) || 0;
@@ -7069,7 +7091,7 @@
                 const timeOut = coffeeRec && coffeeRec.time_out ? coffeeRec.time_out : '';
                 const timeIn = coffeeRec && coffeeRec.time_in ? coffeeRec.time_in : '';
 
-                const isWorkingShift = Boolean(h.mnhr && h.mnhr !== '0' && h.mnhr !== '' && !h.isSick);
+                const isWorkingShift = Boolean(h.mnhr && h.mnhr !== '0' && h.mnhr !== '' && !h.isSick && !h.isAbsent);
                 let sigCell = '';
                 if (isWorkingShift) {
                     const sigUri = (emp.signature_uri && emp.signature_uri.trim()) ? emp.signature_uri.trim() : generateRealisticSignatureSvg(empNo, fullName);
@@ -7078,6 +7100,23 @@
                     } else {
                         sigCell = `<img src="${sigUri}" width="100" height="24" style="width:100px; height:24px; max-height:24px; max-width:100px; object-fit:contain; filter:contrast(350%) brightness(75%);">`;
                     }
+                }
+
+                const displaySched = h.isAbsent ? (schedText ? `${schedText} (ABSENT)` : 'ABSENT') : schedText;
+                const schedTdStyle = h.isAbsent ? ' style="background-color:#ffcdd2; color:#cc0000; font-weight:bold;"' : ' class="data-sched"';
+                const mnhrTdStyle = h.isAbsent ? ' style="color:#cc0000; font-weight:bold; background-color:#ffcdd2;"' : ' class="data-mnhr"';
+
+                rowHtml += `<tr style="height: 24px; max-height: 24px;">`;
+                rowHtml += `<td class="data-id">${empNo}</td>`;
+                rowHtml += `<td class="data-name">${fullName}</td>`;
+                rowHtml += `<td${schedTdStyle}>${displaySched}</td>`;
+                rowHtml += `<td${mnhrTdStyle}>${h.mnhr}</td>`;
+                rowHtml += `<td class="data-mnhr" style="color:#CC0000;">${h.overtime}</td>`;
+                rowHtml += `<td class="data-mnhr">${timeOut}</td>`;
+                rowHtml += `<td class="data-mnhr" style="color:#16A34A;">${timeIn}</td>`;
+                rowHtml += `<td class="data-mnhr" style="color:#16A34A; font-weight:bold;">${h.has1HrBreak ? '✔' : ''}</td>`;
+                rowHtml += `<td class="data-blank" style="text-align:center;">${sigCell}</td>`;
+                rowHtml += `</tr>`;
                 }
 
                 let rowHtml = `<tr style="height: 24px; max-height: 24px; overflow: hidden;">`;

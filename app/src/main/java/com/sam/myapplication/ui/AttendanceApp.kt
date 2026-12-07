@@ -10779,20 +10779,28 @@ data class BreaklistHours(
     val mnhr: String,
     val overtime: String,
     val has1HrBreak: Boolean,
-    val isSickLeave: Boolean = false
+    val isSickLeave: Boolean = false,
+    val isAbsent: Boolean = false
 )
 
-fun calculateBreaklistHours(schedText: String?): BreaklistHours {
-    if (schedText.isNullOrBlank()) return BreaklistHours("", "", false, false)
-    val clean = schedText.trim().lowercase()
+fun calculateBreaklistHours(schedText: String?, superscript: String? = null, tag: String? = null): BreaklistHours {
+    val superClean = superscript?.trim()?.lowercase() ?: ""
+    val tagClean = tag?.trim()?.lowercase() ?: ""
+    val clean = schedText?.trim()?.lowercase() ?: ""
 
-    if (clean == "sick" || clean.contains("sick")) {
-        return BreaklistHours("", "", false, true)
+    if (superClean == "absent" || tagClean == "absent" || clean == "absent" || clean.contains("absent")) {
+        return BreaklistHours(mnhr = "0", overtime = "", has1HrBreak = false, isSickLeave = false, isAbsent = true)
     }
 
-    if (clean == "rd" || clean == "rrd" || clean == "vl" || clean == "sl" || clean == "off" || clean == "ns" || clean == "vacant") {
-        return BreaklistHours("", "", false, false)
+    if (clean == "sick" || clean.contains("sick") || tagClean == "sick" || tagClean == "sl") {
+        return BreaklistHours(mnhr = "", overtime = "", has1HrBreak = false, isSickLeave = true, isAbsent = false)
     }
+
+    if (clean == "rd" || clean == "rrd" || clean == "vl" || clean == "sl" || clean == "off" || clean == "ns" || clean == "vacant" || tagClean == "rd" || tagClean == "rrd" || tagClean == "vl" || tagClean == "off" || tagClean == "ns" || tagClean == "vacant") {
+        return BreaklistHours(mnhr = "", overtime = "", has1HrBreak = false, isSickLeave = false, isAbsent = false)
+    }
+
+    if (schedText.isNullOrBlank()) return BreaklistHours("", "", false, false, false)
 
     val match = Regex("(\\d{1,2})-(\\d{1,2})").find(clean)
     if (match != null) {
@@ -10811,12 +10819,13 @@ fun calculateBreaklistHours(schedText: String?): BreaklistHours {
                 mnhr = regularMnhr.toString(),
                 overtime = if (otHours > 0) otHours.toString() else "",
                 has1HrBreak = true,
-                isSickLeave = false
+                isSickLeave = false,
+                isAbsent = false
             )
         }
     }
     
-    return BreaklistHours("8", "", true, false)
+    return BreaklistHours("8", "", true, false, false)
 }
 
 fun generateRealisticSignatureSvg(empNo: String, fullName: String): String {
@@ -10958,7 +10967,7 @@ fun generateBreaklistHtmlXls(
             val fullName = "${emp.firstName ?: ""} ${emp.middleName ?: ""} ${emp.lastName ?: ""}".replace("\\s+".toRegex(), " ").trim().uppercase()
             val s = schedules.find { it.employeeId == empNo && it.date == targetDate }
             val schedText = s?.scheduleText ?: s?.tag ?: ""
-            val h = calculateBreaklistHours(schedText)
+            val h = calculateBreaklistHours(s?.scheduleText, s?.superscript, s?.tag)
 
             if (h.isSickLeave) return
 
@@ -10971,7 +10980,7 @@ fun generateBreaklistHtmlXls(
             val timeOut = coffeeRec?.timeOut ?: ""
             val timeIn = coffeeRec?.timeIn ?: ""
 
-            val isWorkingShift = h.mnhr.isNotBlank() && h.mnhr != "0" && !h.isSickLeave
+            val isWorkingShift = h.mnhr.isNotBlank() && h.mnhr != "0" && !h.isSickLeave && !h.isAbsent
             val sigCell = if (isWorkingShift) {
                 val sigUri = if (!emp.signatureUri.isNullOrBlank()) emp.signatureUri.trim() else generateRealisticSignatureSvg(empNo, fullName)
                 if (sigUri.startsWith("http://") || sigUri.startsWith("https://")) {
@@ -10981,11 +10990,19 @@ fun generateBreaklistHtmlXls(
                 }
             } else ""
 
+            val displaySched = if (h.isAbsent) {
+                val superTag = if (!s?.superscript.isNullOrBlank()) s!!.superscript else "ABSENT"
+                if (!s?.scheduleText.isNullOrBlank()) "${s.scheduleText} ($superTag)" else superTag
+            } else schedText
+
+            val schedTdStyle = if (h.isAbsent) " style=\"background-color:#FFCDD2; color:#CC0000; font-weight:bold;\"" else ""
+            val mnhrTdStyle = if (h.isAbsent) " style=\"color:#CC0000; font-weight:bold; background-color:#FFCDD2;\"" else ""
+
             tableSb.append("<tr style=\"height: 24px; max-height: 24px; overflow: hidden;\">")
             tableSb.append("<td class=\"data-id\">").append(empNo).append("</td>")
             tableSb.append("<td class=\"data-name\">").append(fullName).append("</td>")
-            tableSb.append("<td class=\"data-sched\">").append(schedText).append("</td>")
-            tableSb.append("<td class=\"data-mnhr\">").append(h.mnhr).append("</td>")
+            tableSb.append("<td class=\"data-sched\"$schedTdStyle>").append(displaySched).append("</td>")
+            tableSb.append("<td class=\"data-mnhr\"$mnhrTdStyle>").append(h.mnhr).append("</td>")
             tableSb.append("<td class=\"data-mnhr\" style=\"color:#CC0000;\">").append(h.overtime).append("</td>")
             tableSb.append("<td class=\"data-mnhr\">").append(timeOut).append("</td>")
             tableSb.append("<td class=\"data-mnhr\" style=\"color:#16A34A;\">").append(timeIn).append("</td>")
@@ -11214,12 +11231,17 @@ fun BreaklistSheetDialog(
                             val fullName = "${emp.firstName ?: ""} ${emp.lastName ?: ""}".trim().uppercase()
                             val s = allSchedules.find { it.employeeId == empNo && it.date == selectedDateStr }
                             val schedText = s?.scheduleText ?: s?.tag ?: ""
-                            val h = calculateBreaklistHours(schedText)
+                            val h = calculateBreaklistHours(s?.scheduleText, s?.superscript, s?.tag)
                             val coffeeRec = coffeeBreaksMap["${empNo}_${selectedDateStr}"] ?: coffeeBreaksMap[empNo]
                             val timeOut = coffeeRec?.timeOut ?: ""
                             val timeIn = coffeeRec?.timeIn ?: ""
 
                             if (!h.isSickLeave) {
+                                val displaySched = if (h.isAbsent) {
+                                    val superTag = s?.superscript ?: "ABSENT"
+                                    if (!s?.scheduleText.isNullOrBlank()) "${s.scheduleText} ($superTag)" else superTag
+                                } else schedText
+
                                 Row(
                                     modifier = Modifier
                                         .width(660.dp)
@@ -11229,14 +11251,14 @@ fun BreaklistSheetDialog(
                                 ) {
                                     Text(empNo, modifier = Modifier.width(65.dp), fontSize = 8.5.sp, fontWeight = FontWeight.Bold, color = Color.Black, textAlign = TextAlign.Center, maxLines = 1, softWrap = false)
                                     Text(fullName, modifier = Modifier.width(165.dp), fontSize = 8.5.sp, fontWeight = FontWeight.Bold, color = Color.Black, maxLines = 1, softWrap = false)
-                                    Text(schedText, modifier = Modifier.width(75.dp), fontSize = 8.5.sp, fontWeight = FontWeight.Bold, color = Color(0xFF1565C0), textAlign = TextAlign.Center, maxLines = 1, softWrap = false)
-                                    Text(h.mnhr, modifier = Modifier.width(60.dp), fontSize = 8.5.sp, fontWeight = FontWeight.Bold, color = Color.Black, textAlign = TextAlign.Center, maxLines = 1, softWrap = false)
+                                    Text(displaySched, modifier = Modifier.width(75.dp).then(if (h.isAbsent) Modifier.background(Color(0xFFFFCDD2)) else Modifier), fontSize = 8.5.sp, fontWeight = FontWeight.Bold, color = if (h.isAbsent) Color(0xFFCC0000) else Color(0xFF1565C0), textAlign = TextAlign.Center, maxLines = 1, softWrap = false)
+                                    Text(h.mnhr, modifier = Modifier.width(60.dp), fontSize = 8.5.sp, fontWeight = FontWeight.Bold, color = if (h.isAbsent) Color(0xFFCC0000) else Color.Black, textAlign = TextAlign.Center, maxLines = 1, softWrap = false)
                                     Text(h.overtime, modifier = Modifier.width(60.dp), fontSize = 8.5.sp, fontWeight = FontWeight.Bold, color = Color(0xFFCC0000), textAlign = TextAlign.Center, maxLines = 1, softWrap = false)
                                     Text(timeOut, modifier = Modifier.width(55.dp), fontSize = 7.5.sp, fontWeight = FontWeight.Bold, color = Color.Black, textAlign = TextAlign.Center, maxLines = 1, softWrap = false)
                                     Text(timeIn, modifier = Modifier.width(55.dp), fontSize = 7.5.sp, fontWeight = FontWeight.Bold, color = Color(0xFF16A34A), textAlign = TextAlign.Center, maxLines = 1, softWrap = false)
                                     Text(if (h.has1HrBreak) "✔" else "", modifier = Modifier.width(40.dp), fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFF16A34A), textAlign = TextAlign.Center, maxLines = 1, softWrap = false)
                                     Box(modifier = Modifier.width(70.dp), contentAlignment = Alignment.Center) {
-                                        if (h.mnhr.isNotBlank() && h.mnhr != "0") {
+                                        if (h.mnhr.isNotBlank() && h.mnhr != "0" && !h.isAbsent) {
                                             val sigUri = if (!emp.signatureUri.isNullOrBlank()) emp.signatureUri.trim() else generateRealisticSignatureSvg(empNo, fullName)
                                             coil.compose.AsyncImage(
                                                 model = sigUri,
@@ -11260,12 +11282,17 @@ fun BreaklistSheetDialog(
                             val fullName = "${emp.firstName ?: ""} ${emp.lastName ?: ""}".trim().uppercase()
                             val s = allSchedules.find { it.employeeId == empNo && it.date == selectedDateStr }
                             val schedText = s?.scheduleText ?: s?.tag ?: ""
-                            val h = calculateBreaklistHours(schedText)
+                            val h = calculateBreaklistHours(s?.scheduleText, s?.superscript, s?.tag)
                             val coffeeRec = coffeeBreaksMap["${empNo}_${selectedDateStr}"] ?: coffeeBreaksMap[empNo]
                             val timeOut = coffeeRec?.timeOut ?: ""
                             val timeIn = coffeeRec?.timeIn ?: ""
 
                             if (!h.isSickLeave) {
+                                val displaySched = if (h.isAbsent) {
+                                    val superTag = s?.superscript ?: "ABSENT"
+                                    if (!s?.scheduleText.isNullOrBlank()) "${s.scheduleText} ($superTag)" else superTag
+                                } else schedText
+
                                 Row(
                                     modifier = Modifier
                                         .width(660.dp)
@@ -11275,14 +11302,14 @@ fun BreaklistSheetDialog(
                                 ) {
                                     Text(empNo, modifier = Modifier.width(65.dp), fontSize = 8.5.sp, fontWeight = FontWeight.Bold, color = Color.Black, textAlign = TextAlign.Center, maxLines = 1, softWrap = false)
                                     Text(fullName, modifier = Modifier.width(165.dp), fontSize = 8.5.sp, fontWeight = FontWeight.Bold, color = Color.Black, maxLines = 1, softWrap = false)
-                                    Text(schedText, modifier = Modifier.width(75.dp), fontSize = 8.5.sp, fontWeight = FontWeight.Bold, color = Color(0xFF1565C0), textAlign = TextAlign.Center, maxLines = 1, softWrap = false)
-                                    Text(h.mnhr, modifier = Modifier.width(60.dp), fontSize = 8.5.sp, fontWeight = FontWeight.Bold, color = Color.Black, textAlign = TextAlign.Center, maxLines = 1, softWrap = false)
+                                    Text(displaySched, modifier = Modifier.width(75.dp).then(if (h.isAbsent) Modifier.background(Color(0xFFFFCDD2)) else Modifier), fontSize = 8.5.sp, fontWeight = FontWeight.Bold, color = if (h.isAbsent) Color(0xFFCC0000) else Color(0xFF1565C0), textAlign = TextAlign.Center, maxLines = 1, softWrap = false)
+                                    Text(h.mnhr, modifier = Modifier.width(60.dp), fontSize = 8.5.sp, fontWeight = FontWeight.Bold, color = if (h.isAbsent) Color(0xFFCC0000) else Color.Black, textAlign = TextAlign.Center, maxLines = 1, softWrap = false)
                                     Text(h.overtime, modifier = Modifier.width(60.dp), fontSize = 8.5.sp, fontWeight = FontWeight.Bold, color = Color(0xFFCC0000), textAlign = TextAlign.Center, maxLines = 1, softWrap = false)
                                     Text(timeOut, modifier = Modifier.width(55.dp), fontSize = 7.5.sp, fontWeight = FontWeight.Bold, color = Color.Black, textAlign = TextAlign.Center, maxLines = 1, softWrap = false)
                                     Text(timeIn, modifier = Modifier.width(55.dp), fontSize = 7.5.sp, fontWeight = FontWeight.Bold, color = Color(0xFF16A34A), textAlign = TextAlign.Center, maxLines = 1, softWrap = false)
                                     Text(if (h.has1HrBreak) "✔" else "", modifier = Modifier.width(40.dp), fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFF16A34A), textAlign = TextAlign.Center, maxLines = 1, softWrap = false)
                                     Box(modifier = Modifier.width(70.dp), contentAlignment = Alignment.Center) {
-                                        if (h.mnhr.isNotBlank() && h.mnhr != "0") {
+                                        if (h.mnhr.isNotBlank() && h.mnhr != "0" && !h.isAbsent) {
                                             val sigUri = if (!emp.signatureUri.isNullOrBlank()) emp.signatureUri.trim() else generateRealisticSignatureSvg(empNo, fullName)
                                             coil.compose.AsyncImage(
                                                 model = sigUri,
@@ -11306,12 +11333,17 @@ fun BreaklistSheetDialog(
                             val fullName = "${emp.firstName ?: ""} ${emp.lastName ?: ""}".trim().uppercase()
                             val s = allSchedules.find { it.employeeId == empNo && it.date == selectedDateStr }
                             val schedText = s?.scheduleText ?: s?.tag ?: ""
-                            val h = calculateBreaklistHours(schedText)
+                            val h = calculateBreaklistHours(s?.scheduleText, s?.superscript, s?.tag)
                             val coffeeRec = coffeeBreaksMap["${empNo}_${selectedDateStr}"] ?: coffeeBreaksMap[empNo]
                             val timeOut = coffeeRec?.timeOut ?: ""
                             val timeIn = coffeeRec?.timeIn ?: ""
 
                             if (!h.isSickLeave) {
+                                val displaySched = if (h.isAbsent) {
+                                    val superTag = s?.superscript ?: "ABSENT"
+                                    if (!s?.scheduleText.isNullOrBlank()) "${s.scheduleText} ($superTag)" else superTag
+                                } else schedText
+
                                 Row(
                                     modifier = Modifier
                                         .width(660.dp)
@@ -11321,14 +11353,14 @@ fun BreaklistSheetDialog(
                                 ) {
                                     Text(empNo, modifier = Modifier.width(65.dp), fontSize = 8.5.sp, fontWeight = FontWeight.Bold, color = Color.Black, textAlign = TextAlign.Center, maxLines = 1, softWrap = false)
                                     Text(fullName, modifier = Modifier.width(165.dp), fontSize = 8.5.sp, fontWeight = FontWeight.Bold, color = Color.Black, maxLines = 1, softWrap = false)
-                                    Text(schedText, modifier = Modifier.width(75.dp), fontSize = 8.5.sp, fontWeight = FontWeight.Bold, color = Color(0xFF1565C0), textAlign = TextAlign.Center, maxLines = 1, softWrap = false)
-                                    Text(h.mnhr, modifier = Modifier.width(60.dp), fontSize = 8.5.sp, fontWeight = FontWeight.Bold, color = Color.Black, textAlign = TextAlign.Center, maxLines = 1, softWrap = false)
+                                    Text(displaySched, modifier = Modifier.width(75.dp).then(if (h.isAbsent) Modifier.background(Color(0xFFFFCDD2)) else Modifier), fontSize = 8.5.sp, fontWeight = FontWeight.Bold, color = if (h.isAbsent) Color(0xFFCC0000) else Color(0xFF1565C0), textAlign = TextAlign.Center, maxLines = 1, softWrap = false)
+                                    Text(h.mnhr, modifier = Modifier.width(60.dp), fontSize = 8.5.sp, fontWeight = FontWeight.Bold, color = if (h.isAbsent) Color(0xFFCC0000) else Color.Black, textAlign = TextAlign.Center, maxLines = 1, softWrap = false)
                                     Text(h.overtime, modifier = Modifier.width(60.dp), fontSize = 8.5.sp, fontWeight = FontWeight.Bold, color = Color(0xFFCC0000), textAlign = TextAlign.Center, maxLines = 1, softWrap = false)
                                     Text(timeOut, modifier = Modifier.width(55.dp), fontSize = 7.5.sp, fontWeight = FontWeight.Bold, color = Color.Black, textAlign = TextAlign.Center, maxLines = 1, softWrap = false)
                                     Text(timeIn, modifier = Modifier.width(55.dp), fontSize = 7.5.sp, fontWeight = FontWeight.Bold, color = Color(0xFF16A34A), textAlign = TextAlign.Center, maxLines = 1, softWrap = false)
                                     Text(if (h.has1HrBreak) "✔" else "", modifier = Modifier.width(40.dp), fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFF16A34A), textAlign = TextAlign.Center, maxLines = 1, softWrap = false)
                                     Box(modifier = Modifier.width(70.dp), contentAlignment = Alignment.Center) {
-                                        if (h.mnhr.isNotBlank() && h.mnhr != "0") {
+                                        if (h.mnhr.isNotBlank() && h.mnhr != "0" && !h.isAbsent) {
                                             val sigUri = if (!emp.signatureUri.isNullOrBlank()) emp.signatureUri.trim() else generateRealisticSignatureSvg(empNo, fullName)
                                             coil.compose.AsyncImage(
                                                 model = sigUri,
@@ -11346,14 +11378,14 @@ fun BreaklistSheetDialog(
                             val totalMnhrSum = activeEmps.sumOf { emp ->
                                 val empNo = emp.employeeNo ?: emp.id
                                 val s = allSchedules.find { it.employeeId == empNo && it.date == selectedDateStr }
-                                val h = calculateBreaklistHours(s?.scheduleText ?: s?.tag)
+                                val h = calculateBreaklistHours(s?.scheduleText, s?.superscript, s?.tag)
                                 if (h.isSickLeave) 0 else (h.mnhr.toIntOrNull() ?: 0)
                             }
 
                             val totalOtSum = activeEmps.sumOf { emp ->
                                 val empNo = emp.employeeNo ?: emp.id
                                 val s = allSchedules.find { it.employeeId == empNo && it.date == selectedDateStr }
-                                val h = calculateBreaklistHours(s?.scheduleText ?: s?.tag)
+                                val h = calculateBreaklistHours(s?.scheduleText, s?.superscript, s?.tag)
                                 if (h.isSickLeave) 0 else (h.overtime.toIntOrNull() ?: 0)
                             }
 
