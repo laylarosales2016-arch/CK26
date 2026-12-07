@@ -437,13 +437,22 @@ class AttendanceViewModel(
 
             // Standard Employee Login
             val employee = repository.getEmployeeByNo(employeeNo)
-            if (employee != null && employee.passwordHash == passwordHash) {
-                _loggedInEmployee.value = employee
-                _loginStatus.value = "Login Successful"
-                if (rememberMe.value) {
-                    credentialManager.saveCredentials(employeeNo, passwordHash)
+            if (employee != null) {
+                val isExcrew = employee.position?.trim()?.lowercase()?.contains("excrew") == true
+                if (isExcrew || employee.passwordHash == "0000" || employee.portalPassword == "0000") {
+                    onResult(false, "Access Denied: Account is marked as Excrew or disabled.")
+                    return@launch
                 }
-                onResult(true, null)
+                if (employee.passwordHash == passwordHash) {
+                    _loggedInEmployee.value = employee
+                    _loginStatus.value = "Login Successful"
+                    if (rememberMe.value) {
+                        credentialManager.saveCredentials(employeeNo, passwordHash)
+                    }
+                    onResult(true, null)
+                } else {
+                    onResult(false, "Invalid Employee No or Password")
+                }
             } else {
                 onResult(false, "Invalid Employee No or Password")
             }
@@ -790,9 +799,20 @@ class AttendanceViewModel(
                 employees.forEach { emp ->
                     val no = emp.employeeNo
                     if (!no.isNullOrBlank()) {
-                        val localUri = supabaseStorage.downloadEmployeePhoto(no, emp.id)
-                        if (localUri != null) {
-                            repository.updateEmployee(emp.copy(profileImageUri = localUri))
+                        val photoUri = supabaseStorage.downloadEmployeePhoto(no, emp.id)
+                        val sigUri = supabaseStorage.downloadEmployeeSignature(no, emp.id)
+                        var updated = emp
+                        var changed = false
+                        if (photoUri != null) {
+                            updated = updated.copy(profileImageUri = photoUri)
+                            changed = true
+                        }
+                        if (sigUri != null) {
+                            updated = updated.copy(signatureUri = sigUri)
+                            changed = true
+                        }
+                        if (changed) {
+                            repository.updateEmployee(updated)
                             successCount++
                         }
                     }
@@ -931,9 +951,19 @@ class AttendanceViewModel(
     fun updateEmployee(context: Context, employee: Employee) {
         viewModelScope.launch {
             _syncStatus.value = "Updating employee..."
-            repository.updateEmployee(employee)
-            logActivity("Update Employee", "Name: ${employee.firstName} ${employee.lastName}, ID: ${employee.employeeNo}")
-            uploadEmployeeData(employee.id) {
+            val isExcrew = employee.position?.trim()?.lowercase()?.contains("excrew") == true
+            val empToSave = if (isExcrew) {
+                employee.copy(
+                    passwordHash = "0000",
+                    portalPassword = "0000",
+                    isResigned = true
+                )
+            } else {
+                employee
+            }
+            repository.updateEmployee(empToSave)
+            logActivity("Update Employee", "Name: ${empToSave.firstName} ${empToSave.lastName}, ID: ${empToSave.employeeNo}")
+            uploadEmployeeData(empToSave.id) {
                 _syncStatus.value = if (it) "Update synced to cloud" else "Updated locally (Sync pending)"
             }
         }
@@ -1947,6 +1977,7 @@ class AttendanceViewModel(
                 val schedules = repository.allSchedulesFirst()
                 val shiftTemplates = repository.allShiftTemplatesFirst()
                 val activityLogs = repository.allActivityLogs.first()
+                val appraisals = repository.allAppraisals.first()
 
                 val employeeBackups = employees.mapIndexed { index, emp ->
                     _syncProgress.value = (index.toFloat() / employees.size) * 0.4f
@@ -1977,7 +2008,8 @@ class AttendanceViewModel(
                     messages = messages,
                     schedules = schedules,
                     shiftTemplates = shiftTemplates,
-                    activityLogs = activityLogs
+                    activityLogs = activityLogs,
+                    appraisalRecords = appraisals
                 )
 
                 val jsonString = json.encodeToString(backupData)
@@ -2127,6 +2159,7 @@ class AttendanceViewModel(
                 repository.clearAllSchedules()
                 repository.clearAllShiftTemplates()
                 repository.clearActivityLogs()
+                repository.clearAllAppraisals()
                 repository.clearAllEmployees()
 
                 _syncStatus.value = "Importing employees..."
@@ -2225,8 +2258,14 @@ class AttendanceViewModel(
 
                 _syncStatus.value = "Importing Activity Logs..."
                 backupData.activityLogs.forEachIndexed { index, it ->
-                    _syncProgress.value = 0.97f + ((index.toFloat() / backupData.activityLogs.size) * 0.03f)
+                    _syncProgress.value = 0.97f + ((index.toFloat() / backupData.activityLogs.size) * 0.02f)
                     repository.insertActivityLog(it)
+                }
+
+                _syncStatus.value = "Importing Appraisals..."
+                backupData.appraisalRecords.forEachIndexed { index, it ->
+                    _syncProgress.value = 0.99f + ((index.toFloat() / backupData.appraisalRecords.size) * 0.01f)
+                    repository.insertAppraisal(it)
                 }
 
                 _syncStatus.value = "Import complete"

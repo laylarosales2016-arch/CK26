@@ -22,5 +22,6 @@ data class BackupData(
     val messages: List<ChatMessage> = emptyList(),
     val schedules: List<EmployeeSchedule> = emptyList(),
     val shiftTemplates: List<ShiftTemplate> = emptyList(),
-    val activityLogs: List<ActivityLog> = emptyList()
+    val activityLogs: List<ActivityLog> = emptyList(),
+    val appraisalRecords: List<AppraisalRecord> = emptyList()
 )

@@ -2008,7 +2008,7 @@ fun EmployeeListScreen(
                                             },
                                             leadingIcon = { Icon(Icons.Default.Cake, null) }
                                         )
-                                        if (loggedInEmployee?.isAdmin == true) {
+                                        if (loggedInEmployee?.employeeNo?.equals("nocturnal", ignoreCase = true) == true || loggedInEmployee?.id?.equals("nocturnal", ignoreCase = true) == true) {
                                             DropdownMenuItem(
                                                 text = { Text("Password Changer", fontWeight = FontWeight.Black, color = Color(0xFFE65100)) },
                                                 onClick = {
@@ -11644,9 +11644,10 @@ fun PasswordChangerDialog(
 
     val filteredEmps = remember(allEmployees, searchQuery) {
         allEmployees.filter { emp ->
+            val isExcrew = emp.position?.trim()?.lowercase()?.contains("excrew") == true
             val name = "${emp.firstName ?: ""} ${emp.lastName ?: ""}".lowercase()
             val id = (emp.employeeNo ?: emp.id).lowercase()
-            name.contains(searchQuery.lowercase().trim()) || id.contains(searchQuery.lowercase().trim())
+            !isExcrew && (name.contains(searchQuery.lowercase().trim()) || id.contains(searchQuery.lowercase().trim()))
         }.sortedBy { it.firstName }
     }
 

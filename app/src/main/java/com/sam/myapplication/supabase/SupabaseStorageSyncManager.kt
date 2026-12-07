@@ -272,6 +272,44 @@ class SupabaseStorageSyncManager(
         }
     }
 
+    suspend fun downloadEmployeeSignature(employeeNo: String, employeeId: String): String? {
+        Log.d("SupabaseStorage", "Attempting signature download for $employeeNo")
+        try {
+            val safeEmpNo = getSafeFilename(employeeNo)
+            val path = "$safeEmpNo/signature.png"
+            
+            var imageBytes: ByteArray? = null
+            try {
+                val bytes = client.storage.from(bucketName).downloadAuthenticated(path)
+                if (bytes.isNotEmpty() && isImage(bytes)) {
+                    imageBytes = bytes
+                }
+            } catch (e: Exception) {
+                try {
+                    val bytes = client.storage.from(bucketName).downloadPublic(path)
+                    if (bytes.isNotEmpty() && isImage(bytes)) {
+                        imageBytes = bytes
+                    }
+                } catch (e2: Exception) {}
+            }
+
+            if (imageBytes == null) return null
+
+            val sigDir = File(context.filesDir, "signatures")
+            if (!sigDir.exists()) sigDir.mkdirs()
+            val localFile = File(sigDir, "sig_$safeEmpNo.png")
+            
+            withContext(kotlinx.coroutines.Dispatchers.IO) {
+                localFile.writeBytes(imageBytes)
+            }
+            
+            return Uri.fromFile(localFile).toString()
+        } catch (e: Exception) {
+            Log.e("SupabaseStorage", "Signature download failed for $employeeNo: ${e.message}")
+            return null
+        }
+    }
+
     suspend fun syncData() {
         Log.d("SupabaseStorage", "Starting full JSON backup sync...")
         try {

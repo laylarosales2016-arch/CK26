@@ -444,6 +444,7 @@ class SupabaseSyncManager(
             repository.clearAllShiftTemplates()
             repository.clearActivityLogs()
             repository.clearAllMessages()
+            repository.clearAllAppraisals()
             repository.clearAllEmployees()
             
             remoteEmps.forEach { emp ->
@@ -537,6 +538,13 @@ class SupabaseSyncManager(
                 Log.e("SupabaseSync", "Activity logs sync failed during retrieval: ${e.message}")
             }
 
+            // 15. Performance Appraisals
+            try {
+                syncAppraisals()
+            } catch (e: Exception) {
+                Log.e("SupabaseSync", "Appraisals sync failed during retrieval: ${e.message}")
+            }
+
             Log.d("SupabaseSync", "Bulk retrieval complete.")
         } catch (e: Exception) {
             Log.e("SupabaseSync", "CRITICAL SYNC FAILURE: ${e.message}")
@@ -554,12 +562,16 @@ class SupabaseSyncManager(
     
     suspend fun majorUpload() {
         repository.allEmployees.first().forEach { try { uploadEmployeeData(it.id) } catch (e: Exception) {} }
-        // Also sync other shared data
+        // Sync all shared modules
+        try { syncAnnouncements() } catch (e: Exception) {}
+        try { syncDailyNotes() } catch (e: Exception) {}
         try { syncAttrition() } catch (e: Exception) {}
         try { syncDA() } catch (e: Exception) {}
+        try { syncAppraisals() } catch (e: Exception) {}
         try { syncShiftTemplates() } catch (e: Exception) {}
         try { syncSchedules() } catch (e: Exception) {}
         try { syncChatMessages() } catch (e: Exception) {}
+        try { reuploadAllCODReports() } catch (e: Exception) {}
     }
 
     suspend fun retrieveAllRequests() {
