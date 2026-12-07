@@ -13,8 +13,8 @@ android {
         applicationId = "com.sam.myapplication"
         minSdk = 24
         targetSdk = 36
-        versionCode = 77
-        versionName = "77"
+        versionCode = 78
+        versionName = "78"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
