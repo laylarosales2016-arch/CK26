@@ -25,6 +25,9 @@ import androidx.compose.ui.unit.sp
 import com.sam.myapplication.data.*
 import com.sam.myapplication.util.TrainingPdfPrinter
 import java.time.LocalDate
+import java.time.Instant
+import java.time.ZoneId
+import java.time.ZoneOffset
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -55,6 +58,9 @@ fun TrainingCertificationDialog(
     }
     var startDate by remember { mutableStateOf(LocalDate.now().toString()) }
     var endDate by remember { mutableStateOf(LocalDate.now().toString()) }
+    var dateTake1 by remember { mutableStateOf(LocalDate.now().toString()) }
+    var dateTake2 by remember { mutableStateOf(LocalDate.now().toString()) }
+    var activeDatePickerTarget by remember { mutableStateOf<String?>(null) } // "start", "end", "take1", "take2"
 
     var checkedItems1stTake by remember { mutableStateOf(setOf<Int>()) }
     var remarks1stTake by remember { mutableStateOf("") }
@@ -78,16 +84,22 @@ fun TrainingCertificationDialog(
         if (existing != null) {
             checkedItems1stTake = existing.checkedItemsTake1.split(",").mapNotNull { it.trim().toIntOrNull() }.toSet()
             remarks1stTake = existing.remarksTake1 ?: ""
+            dateTake1 = existing.dateTake1 ?: LocalDate.now().toString()
             checkedItems2ndTake = existing.checkedItemsTake2.split(",").mapNotNull { it.trim().toIntOrNull() }.toSet()
             remarks2ndTake = existing.remarksTake2 ?: ""
+            dateTake2 = existing.dateTake2 ?: LocalDate.now().toString()
             showTake2 = existing.dateTake2 != null || existing.checkedItemsTake2.isNotBlank()
             trainerName = existing.trainerName ?: ""
             trainerPos = existing.trainerPosition ?: "Trainer / MOD"
+            if (!existing.trainingStartDate.isNullOrBlank()) startDate = existing.trainingStartDate
+            if (!existing.trainingEndDate.isNullOrBlank()) endDate = existing.trainingEndDate
         } else {
             checkedItems1stTake = emptySet()
             remarks1stTake = ""
+            dateTake1 = LocalDate.now().toString()
             checkedItems2ndTake = emptySet()
             remarks2ndTake = ""
+            dateTake2 = LocalDate.now().toString()
             showTake2 = false
         }
     }
@@ -124,6 +136,22 @@ fun TrainingCertificationDialog(
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                             Text("Position: ${employee.position ?: "Cashier"}", fontSize = 10.5.sp)
                             Text("Hired: ${employee.dateHired ?: "N/A"}", fontSize = 10.5.sp)
+                        }
+                        Spacer(Modifier.height(4.dp))
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text("Period:", fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                            AssistChip(
+                                onClick = { activeDatePickerTarget = "start" },
+                                label = { Text("Start: $startDate", fontSize = 9.5.sp, fontWeight = FontWeight.Bold) },
+                                leadingIcon = { Icon(Icons.Default.CalendarToday, null, modifier = Modifier.size(12.dp)) },
+                                modifier = Modifier.height(26.dp)
+                            )
+                            AssistChip(
+                                onClick = { activeDatePickerTarget = "end" },
+                                label = { Text("End: $endDate", fontSize = 9.5.sp, fontWeight = FontWeight.Bold) },
+                                leadingIcon = { Icon(Icons.Default.CalendarToday, null, modifier = Modifier.size(12.dp)) },
+                                modifier = Modifier.height(26.dp)
+                            )
                         }
                     }
                 }
@@ -221,35 +249,62 @@ fun TrainingCertificationDialog(
 
                     Spacer(Modifier.height(8.dp))
 
-                    // Live Score Bar
+                    // Live Score Bar & Section Date Selector
                     Card(
                         colors = CardDefaults.cardColors(containerColor = if (isCertified) Color(0xFFDCFCE7) else Color(0xFFFFF3E0)),
                         shape = RoundedCornerShape(8.dp),
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Row(
-                            modifier = Modifier.padding(10.dp).fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column {
-                                Text("Module: ${currentModule.title}", fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                                Text("Passing Requirement: ${currentModule.passingThresholdPercent}%", fontSize = 10.sp, color = Color.Gray)
+                        Column(modifier = Modifier.padding(10.dp).fillMaxWidth()) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column {
+                                    Text("Module: ${currentModule.title}", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                                    Text("Passing Requirement: ${currentModule.passingThresholdPercent}%", fontSize = 10.sp, color = Color.Gray)
+                                }
+                                Column(horizontalAlignment = Alignment.End) {
+                                    val currentPct = if (showTake2) percentage2 else percentage1
+                                    val currentScore = if (showTake2) score2 else score1
+                                    Text("Score: $currentScore / $totalItems ($currentPct%)", fontWeight = FontWeight.Black, fontSize = 13.sp, color = if (currentPct >= currentModule.passingThresholdPercent) Color(0xFF15803D) else Color(0xFFB91C1C))
+                                    Surface(
+                                        color = if (currentPct >= currentModule.passingThresholdPercent) Color(0xFF16A34A) else Color(0xFFDC2626),
+                                        shape = RoundedCornerShape(4.dp)
+                                    ) {
+                                        Text(
+                                            if (currentPct >= currentModule.passingThresholdPercent) "PASSED" else "NEEDS EVALUATION",
+                                            color = Color.White,
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 9.sp,
+                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                        )
+                                    }
+                                }
                             }
-                            Column(horizontalAlignment = Alignment.End) {
-                                val currentPct = if (showTake2) percentage2 else percentage1
-                                val currentScore = if (showTake2) score2 else score1
-                                Text("Score: $currentScore / $totalItems ($currentPct%)", fontWeight = FontWeight.Black, fontSize = 13.sp, color = if (currentPct >= currentModule.passingThresholdPercent) Color(0xFF15803D) else Color(0xFFB91C1C))
-                                Surface(
-                                    color = if (currentPct >= currentModule.passingThresholdPercent) Color(0xFF16A34A) else Color(0xFFDC2626),
-                                    shape = RoundedCornerShape(4.dp)
-                                ) {
-                                    Text(
-                                        if (currentPct >= currentModule.passingThresholdPercent) "PASSED" else "NEEDS EVALUATION",
-                                        color = Color.White,
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = 9.sp,
-                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+
+                            Spacer(Modifier.height(6.dp))
+
+                            // Section Evaluation Date Pickers
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text("Section Date:", fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                AssistChip(
+                                    onClick = { activeDatePickerTarget = "take1" },
+                                    label = { Text("1st Take Date: $dateTake1", fontSize = 9.5.sp, fontWeight = FontWeight.Bold) },
+                                    leadingIcon = { Icon(Icons.Default.Event, null, modifier = Modifier.size(12.dp), tint = MaterialTheme.colorScheme.primary) },
+                                    modifier = Modifier.height(26.dp)
+                                )
+                                if (showTake2) {
+                                    AssistChip(
+                                        onClick = { activeDatePickerTarget = "take2" },
+                                        label = { Text("2nd Take Date: $dateTake2", fontSize = 9.5.sp, fontWeight = FontWeight.Bold) },
+                                        leadingIcon = { Icon(Icons.Default.Event, null, modifier = Modifier.size(12.dp), tint = MaterialTheme.colorScheme.tertiary) },
+                                        modifier = Modifier.height(26.dp)
                                     )
                                 }
                             }
@@ -367,12 +422,12 @@ fun TrainingCertificationDialog(
                             scoreTake1 = score1,
                             totalItems = totalItems,
                             percentageTake1 = percentage1,
-                            dateTake1 = LocalDate.now().toString(),
+                            dateTake1 = dateTake1,
                             remarksTake1 = remarks1stTake.ifBlank { if (percentage1 >= currentModule.passingThresholdPercent) "PASSED" else "FAILED" },
                             checkedItemsTake2 = checkedItems2ndTake.joinToString(","),
                             scoreTake2 = score2,
                             percentageTake2 = percentage2,
-                            dateTake2 = if (showTake2) LocalDate.now().toString() else null,
+                            dateTake2 = if (showTake2) dateTake2 else null,
                             remarksTake2 = if (showTake2) remarks2ndTake.ifBlank { if (percentage2 >= currentModule.passingThresholdPercent) "PASSED" else "FAILED" } else null,
                             isCertified = isCertified
                         )
@@ -402,12 +457,12 @@ fun TrainingCertificationDialog(
                             scoreTake1 = score1,
                             totalItems = totalItems,
                             percentageTake1 = percentage1,
-                            dateTake1 = LocalDate.now().toString(),
+                            dateTake1 = dateTake1,
                             remarksTake1 = remarks1stTake.ifBlank { if (percentage1 >= currentModule.passingThresholdPercent) "PASSED" else "FAILED" },
                             checkedItemsTake2 = checkedItems2ndTake.joinToString(","),
                             scoreTake2 = score2,
                             percentageTake2 = percentage2,
-                            dateTake2 = if (showTake2) LocalDate.now().toString() else null,
+                            dateTake2 = if (showTake2) dateTake2 else null,
                             remarksTake2 = if (showTake2) remarks2ndTake.ifBlank { if (percentage2 >= currentModule.passingThresholdPercent) "PASSED" else "FAILED" } else null,
                             isCertified = isCertified
                         )
@@ -426,4 +481,49 @@ fun TrainingCertificationDialog(
             TextButton(onClick = onDismiss) { Text("Close") }
         }
     )
+
+    // Interactive Date Picker Dialog
+    if (activeDatePickerTarget != null) {
+        val targetDateStr = when (activeDatePickerTarget) {
+            "start" -> startDate
+            "end" -> endDate
+            "take1" -> dateTake1
+            "take2" -> dateTake2
+            else -> LocalDate.now().toString()
+        }
+        val initialMillis = try {
+            LocalDate.parse(targetDateStr).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
+        } catch (_: Exception) {
+            System.currentTimeMillis()
+        }
+
+        val datePickerState = rememberDatePickerState(
+            initialSelectedDateMillis = initialMillis
+        )
+
+        DatePickerDialog(
+            onDismissRequest = { activeDatePickerTarget = null },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        datePickerState.selectedDateMillis?.let { millis ->
+                            val selected = Instant.ofEpochMilli(millis).atZone(ZoneId.of("UTC")).toLocalDate().toString()
+                            when (activeDatePickerTarget) {
+                                "start" -> startDate = selected
+                                "end" -> endDate = selected
+                                "take1" -> dateTake1 = selected
+                                "take2" -> dateTake2 = selected
+                            }
+                        }
+                        activeDatePickerTarget = null
+                    }
+                ) { Text("OK") }
+            },
+            dismissButton = {
+                TextButton(onClick = { activeDatePickerTarget = null }) { Text("Cancel") }
+            }
+        ) {
+            DatePicker(state = datePickerState)
+        }
+    }
 }
