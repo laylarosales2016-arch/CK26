@@ -1,0 +1,347 @@
+package com.sam.myapplication.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.sam.myapplication.data.*
+import com.sam.myapplication.util.TrainingPdfPrinter
+import java.time.LocalDate
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun TrainingCertificationDialog(
+    employee: Employee,
+    viewModel: AttendanceViewModel,
+    onDismiss: () -> Unit
+) {
+    val context = LocalContext.current
+    val trainingRecords by viewModel.getTrainingRecordsForEmployee(employee.employeeNo ?: employee.id).collectAsState(initial = emptyList())
+
+    var selectedModuleIndex by remember { mutableIntStateOf(0) }
+    val currentModule = CashierTrainingData.modules[selectedModuleIndex]
+
+    var trainerName by remember { mutableStateOf("") }
+    var trainerPos by remember { mutableStateOf("Trainer / MOD") }
+    var startDate by remember { mutableStateOf(LocalDate.now().toString()) }
+    var endDate by remember { mutableStateOf(LocalDate.now().toString()) }
+
+    var checkedItems1stTake by remember { mutableStateOf(setOf<Int>()) }
+    var remarks1stTake by remember { mutableStateOf("") }
+
+    var checkedItems2ndTake by remember { mutableStateOf(setOf<Int>()) }
+    var remarks2ndTake by remember { mutableStateOf("") }
+    var showTake2 by remember { mutableStateOf(false) }
+
+    val totalItems = currentModule.items.size
+    val score1 = checkedItems1stTake.size
+    val percentage1 = if (totalItems > 0) (score1 * 100) / totalItems else 0
+
+    val score2 = checkedItems2ndTake.size
+    val percentage2 = if (totalItems > 0) (score2 * 100) / totalItems else 0
+
+    val isCertified = percentage1 >= currentModule.passingThresholdPercent || (showTake2 && percentage2 >= currentModule.passingThresholdPercent)
+
+    // Reset checklist when switching module tab
+    LaunchedEffect(selectedModuleIndex) {
+        val existing = trainingRecords.firstOrNull { it.moduleName == currentModule.title }
+        if (existing != null) {
+            checkedItems1stTake = existing.checkedItemsTake1.split(",").mapNotNull { it.trim().toIntOrNull() }.toSet()
+            remarks1stTake = existing.remarksTake1 ?: ""
+            checkedItems2ndTake = existing.checkedItemsTake2.split(",").mapNotNull { it.trim().toIntOrNull() }.toSet()
+            remarks2ndTake = existing.remarksTake2 ?: ""
+            showTake2 = existing.dateTake2 != null || existing.checkedItemsTake2.isNotBlank()
+            trainerName = existing.trainerName ?: ""
+            trainerPos = existing.trainerPosition ?: "Trainer / MOD"
+        } else {
+            checkedItems1stTake = emptySet()
+            remarks1stTake = ""
+            checkedItems2ndTake = emptySet()
+            remarks2ndTake = ""
+            showTake2 = false
+        }
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Default.School, contentDescription = null, tint = Color(0xFFCC0000), modifier = Modifier.size(24.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text("Crew Training & Certification (TKS)", fontWeight = FontWeight.Black, fontSize = 16.sp, color = Color(0xFFCC0000))
+                    }
+                    IconButton(onClick = onDismiss) { Icon(Icons.Default.Close, null) }
+                }
+                Spacer(Modifier.height(4.dp))
+                // Trainee Header Info Box
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)),
+                    shape = RoundedCornerShape(8.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(modifier = Modifier.padding(8.dp)) {
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text("Trainee: ${employee.firstName ?: ""} ${employee.lastName ?: ""}", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                            Text("ID: #${employee.employeeNo ?: employee.id}", fontWeight = FontWeight.Bold, fontSize = 12.sp, color = MaterialTheme.colorScheme.primary)
+                        }
+                        Spacer(Modifier.height(2.dp))
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text("Position: ${employee.position ?: "Cashier"}", fontSize = 10.5.sp)
+                            Text("Hired: ${employee.dateHired ?: "N/A"}", fontSize = 10.5.sp)
+                        }
+                    }
+                }
+            }
+        },
+        text = {
+            Column(modifier = Modifier.fillMaxWidth().heightIn(max = 500.dp)) {
+                // Module Tabs
+                ScrollableTabRow(
+                    selectedTabIndex = selectedModuleIndex,
+                    edgePadding = 0.dp,
+                    modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)
+                ) {
+                    CashierTrainingData.modules.forEachIndexed { idx, mod ->
+                        val isDone = trainingRecords.any { it.moduleName == mod.title && (it.percentageTake1 >= mod.passingThresholdPercent || it.percentageTake2 >= mod.passingThresholdPercent) }
+                        Tab(
+                            selected = selectedModuleIndex == idx,
+                            onClick = { selectedModuleIndex = idx },
+                            text = {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    if (isDone) {
+                                        Icon(Icons.Default.CheckCircle, null, tint = Color(0xFF16A34A), modifier = Modifier.size(14.dp))
+                                        Spacer(Modifier.width(4.dp))
+                                    }
+                                    Text(mod.title, fontSize = 11.sp, fontWeight = if (selectedModuleIndex == idx) FontWeight.Bold else FontWeight.Normal)
+                                }
+                            }
+                        )
+                    }
+                }
+
+                // Main Evaluation Sheet
+                Column(modifier = Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState())) {
+                    // Trainer Details Input
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(
+                            value = trainerName,
+                            onValueChange = { trainerName = it },
+                            label = { Text("Trainer Name", fontSize = 10.sp) },
+                            modifier = Modifier.weight(1f).height(50.dp),
+                            singleLine = true,
+                            textStyle = MaterialTheme.typography.bodySmall
+                        )
+                        OutlinedTextField(
+                            value = trainerPos,
+                            onValueChange = { trainerPos = it },
+                            label = { Text("Trainer Position", fontSize = 10.sp) },
+                            modifier = Modifier.weight(1f).height(50.dp),
+                            singleLine = true,
+                            textStyle = MaterialTheme.typography.bodySmall
+                        )
+                    }
+
+                    Spacer(Modifier.height(8.dp))
+
+                    // Live Score Bar
+                    Card(
+                        colors = CardDefaults.cardColors(containerColor = if (isCertified) Color(0xFFDCFCE7) else Color(0xFFFFF3E0)),
+                        shape = RoundedCornerShape(8.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(10.dp).fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column {
+                                Text("Module: ${currentModule.title}", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                                Text("Passing Requirement: ${currentModule.passingThresholdPercent}%", fontSize = 10.sp, color = Color.Gray)
+                            }
+                            Column(horizontalAlignment = Alignment.End) {
+                                val currentPct = if (showTake2) percentage2 else percentage1
+                                val currentScore = if (showTake2) score2 else score1
+                                Text("Score: $currentScore / $totalItems ($currentPct%)", fontWeight = FontWeight.Black, fontSize = 13.sp, color = if (currentPct >= currentModule.passingThresholdPercent) Color(0xFF15803D) else Color(0xFFB91C1C))
+                                Surface(
+                                    color = if (currentPct >= currentModule.passingThresholdPercent) Color(0xFF16A34A) else Color(0xFFDC2626),
+                                    shape = RoundedCornerShape(4.dp)
+                                ) {
+                                    Text(
+                                        if (currentPct >= currentModule.passingThresholdPercent) "PASSED" else "NEEDS EVALUATION",
+                                        color = Color.White,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 9.sp,
+                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    Spacer(Modifier.height(8.dp))
+
+                    // Checklist Header
+                    Row(
+                        modifier = Modifier.fillMaxWidth().background(Color(0xFFE2E8F0)).padding(vertical = 6.dp, horizontal = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("#", modifier = Modifier.width(24.dp), fontWeight = FontWeight.Bold, fontSize = 10.sp)
+                        Text("Task Description", modifier = Modifier.weight(1f), fontWeight = FontWeight.Bold, fontSize = 10.sp)
+                        Text("1st Take", modifier = Modifier.width(60.dp), fontWeight = FontWeight.Bold, fontSize = 10.sp, textAlign = TextAlign.Center)
+                        if (showTake2) {
+                            Text("2nd Take", modifier = Modifier.width(60.dp), fontWeight = FontWeight.Bold, fontSize = 10.sp, textAlign = TextAlign.Center)
+                        }
+                    }
+
+                    // Checklist Items
+                    currentModule.items.forEachIndexed { idx, item ->
+                        val isChecked1 = checkedItems1stTake.contains(idx)
+                        val isChecked2 = checkedItems2ndTake.contains(idx)
+
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .border(0.5.dp, Color.LightGray)
+                                .padding(vertical = 4.dp, horizontal = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text("${idx + 1}", modifier = Modifier.width(24.dp), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(item.category, fontWeight = FontWeight.Bold, fontSize = 9.5.sp, color = MaterialTheme.colorScheme.primary)
+                                Text(item.description, fontSize = 10.sp, lineHeight = 12.sp)
+                            }
+                            Checkbox(
+                                checked = isChecked1,
+                                onCheckedChange = {
+                                    checkedItems1stTake = if (it) checkedItems1stTake + idx else checkedItems1stTake - idx
+                                },
+                                modifier = Modifier.width(60.dp)
+                            )
+                            if (showTake2) {
+                                Checkbox(
+                                    checked = isChecked2,
+                                    onCheckedChange = {
+                                        checkedItems2ndTake = if (it) checkedItems2ndTake + idx else checkedItems2ndTake - idx
+                                    },
+                                    modifier = Modifier.width(60.dp)
+                                )
+                            }
+                        }
+                    }
+
+                    Spacer(Modifier.height(8.dp))
+
+                    if (!showTake2) {
+                        TextButton(onClick = { showTake2 = true }) {
+                            Icon(Icons.Default.Add, null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text("Enable 2nd Take / Re-evaluation Row", fontSize = 11.sp)
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                // Print PDF Outcome Button
+                OutlinedButton(
+                    onClick = {
+                        val recordToPrint = TrainingRecord(
+                            employeeId = employee.employeeNo ?: employee.id,
+                            employeeName = "${employee.firstName ?: ""} ${employee.lastName ?: ""}".trim(),
+                            position = employee.position ?: "Cashier",
+                            agency = employee.department,
+                            dateHired = employee.dateHired,
+                            trainingStartDate = startDate,
+                            trainingEndDate = endDate,
+                            trainerName = trainerName.ifBlank { "Validator / Trainer" },
+                            trainerPosition = trainerPos,
+                            moduleName = currentModule.title,
+                            checkedItemsTake1 = checkedItems1stTake.joinToString(","),
+                            scoreTake1 = score1,
+                            totalItems = totalItems,
+                            percentageTake1 = percentage1,
+                            dateTake1 = LocalDate.now().toString(),
+                            remarksTake1 = remarks1stTake,
+                            checkedItemsTake2 = checkedItems2ndTake.joinToString(","),
+                            scoreTake2 = score2,
+                            percentageTake2 = percentage2,
+                            dateTake2 = if (showTake2) LocalDate.now().toString() else null,
+                            remarksTake2 = remarks2ndTake,
+                            isCertified = isCertified
+                        )
+                        TrainingPdfPrinter.printTrainingRecord(context, recordToPrint)
+                    }
+                ) {
+                    Icon(Icons.Default.Print, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text("Print PDF Outcome", fontSize = 11.sp)
+                }
+
+                // Save Record Button
+                Button(
+                    onClick = {
+                        val newRecord = TrainingRecord(
+                            employeeId = employee.employeeNo ?: employee.id,
+                            employeeName = "${employee.firstName ?: ""} ${employee.lastName ?: ""}".trim(),
+                            position = employee.position ?: "Cashier",
+                            agency = employee.department,
+                            dateHired = employee.dateHired,
+                            trainingStartDate = startDate,
+                            trainingEndDate = endDate,
+                            trainerName = trainerName.ifBlank { "Validator / Trainer" },
+                            trainerPosition = trainerPos,
+                            moduleName = currentModule.title,
+                            checkedItemsTake1 = checkedItems1stTake.joinToString(","),
+                            scoreTake1 = score1,
+                            totalItems = totalItems,
+                            percentageTake1 = percentage1,
+                            dateTake1 = LocalDate.now().toString(),
+                            remarksTake1 = remarks1stTake,
+                            checkedItemsTake2 = checkedItems2ndTake.joinToString(","),
+                            scoreTake2 = score2,
+                            percentageTake2 = percentage2,
+                            dateTake2 = if (showTake2) LocalDate.now().toString() else null,
+                            remarksTake2 = remarks2ndTake,
+                            isCertified = isCertified
+                        )
+                        viewModel.saveTrainingRecord(newRecord)
+                        onDismiss()
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFCC0000))
+                ) {
+                    Icon(Icons.Default.Save, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text("Save Evaluation", fontSize = 11.sp)
+                }
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Close") }
+        }
+    )
+}
