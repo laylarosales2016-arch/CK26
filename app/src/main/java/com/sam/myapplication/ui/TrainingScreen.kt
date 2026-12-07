@@ -34,6 +34,7 @@ fun TrainingCertificationDialog(
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
+    val allEmployees by viewModel.allEmployees.collectAsState(initial = emptyList())
     val trainingRecords by viewModel.getTrainingRecordsForEmployee(employee.employeeNo ?: employee.id).collectAsState(initial = emptyList())
 
     var selectedModuleIndex by remember { mutableIntStateOf(0) }
@@ -41,6 +42,17 @@ fun TrainingCertificationDialog(
 
     var trainerName by remember { mutableStateOf("") }
     var trainerPos by remember { mutableStateOf("Trainer / MOD") }
+    var trainerDropdownExpanded by remember { mutableStateOf(false) }
+
+    val eligibleTrainers = remember(allEmployees) {
+        val trainerKeywords = listOf("team leader", "tl", "so", "manager", "assistant manager", "supervisor", "mod", "administrator")
+        val filtered = allEmployees.filter { emp ->
+            val pos = (emp.position ?: "").lowercase()
+            trainerKeywords.any { pos.contains(it) }
+        }.sortedBy { it.firstName }
+
+        if (filtered.isNotEmpty()) filtered else allEmployees.filter { (it.position ?: "").lowercase() != "excrew" }
+    }
     var startDate by remember { mutableStateOf(LocalDate.now().toString()) }
     var endDate by remember { mutableStateOf(LocalDate.now().toString()) }
 
@@ -60,8 +72,8 @@ fun TrainingCertificationDialog(
 
     val isCertified = percentage1 >= currentModule.passingThresholdPercent || (showTake2 && percentage2 >= currentModule.passingThresholdPercent)
 
-    // Reset checklist when switching module tab
-    LaunchedEffect(selectedModuleIndex) {
+    // Load/Reset checklist when switching module tab or when records update
+    LaunchedEffect(selectedModuleIndex, trainingRecords) {
         val existing = trainingRecords.firstOrNull { it.moduleName == currentModule.title }
         if (existing != null) {
             checkedItems1stTake = existing.checkedItemsTake1.split(",").mapNotNull { it.trim().toIntOrNull() }.toSet()
@@ -145,21 +157,63 @@ fun TrainingCertificationDialog(
 
                 // Main Evaluation Sheet
                 Column(modifier = Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState())) {
-                    // Trainer Details Input
+                    // Trainer Details Selection Input
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedTextField(
-                            value = trainerName,
-                            onValueChange = { trainerName = it },
-                            label = { Text("Trainer Name", fontSize = 10.sp) },
-                            modifier = Modifier.weight(1f).height(50.dp),
-                            singleLine = true,
-                            textStyle = MaterialTheme.typography.bodySmall
-                        )
+                        Box(modifier = Modifier.weight(1.2f)) {
+                            OutlinedTextField(
+                                value = trainerName,
+                                onValueChange = {
+                                    trainerName = it
+                                    trainerDropdownExpanded = true
+                                },
+                                label = { Text("Trainer (TL / SO / Manager)", fontSize = 10.sp) },
+                                modifier = Modifier.fillMaxWidth().height(52.dp),
+                                singleLine = true,
+                                trailingIcon = {
+                                    IconButton(onClick = { trainerDropdownExpanded = !trainerDropdownExpanded }) {
+                                        Icon(Icons.Default.ArrowDropDown, contentDescription = "Select Trainer")
+                                    }
+                                },
+                                textStyle = MaterialTheme.typography.bodySmall
+                            )
+
+                            DropdownMenu(
+                                expanded = trainerDropdownExpanded,
+                                onDismissRequest = { trainerDropdownExpanded = false },
+                                modifier = Modifier.fillMaxWidth(0.9f)
+                            ) {
+                                if (eligibleTrainers.isEmpty()) {
+                                    DropdownMenuItem(
+                                        text = { Text("No Team Leader, SO, or Manager found", fontSize = 11.sp, color = Color.Gray) },
+                                        onClick = { trainerDropdownExpanded = false }
+                                    )
+                                } else {
+                                    eligibleTrainers.forEach { trainer ->
+                                        val fullName = "${trainer.firstName ?: ""} ${trainer.lastName ?: ""}".trim()
+                                        val pos = trainer.position ?: "Trainer"
+                                        DropdownMenuItem(
+                                            text = {
+                                                Column {
+                                                    Text(fullName, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                                                    Text(pos, fontSize = 10.sp, color = MaterialTheme.colorScheme.primary)
+                                                }
+                                            },
+                                            onClick = {
+                                                trainerName = fullName
+                                                trainerPos = pos
+                                                trainerDropdownExpanded = false
+                                            }
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
                         OutlinedTextField(
                             value = trainerPos,
                             onValueChange = { trainerPos = it },
                             label = { Text("Trainer Position", fontSize = 10.sp) },
-                            modifier = Modifier.weight(1f).height(50.dp),
+                            modifier = Modifier.weight(0.8f).height(52.dp),
                             singleLine = true,
                             textStyle = MaterialTheme.typography.bodySmall
                         )
@@ -203,6 +257,34 @@ fun TrainingCertificationDialog(
                     }
 
                     Spacer(Modifier.height(8.dp))
+
+                    // Quick Selection Actions
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            AssistChip(
+                                onClick = { checkedItems1stTake = (0 until totalItems).toSet() },
+                                label = { Text("Check All (100%)", fontSize = 9.5.sp, fontWeight = FontWeight.Bold) },
+                                leadingIcon = { Icon(Icons.Default.DoneAll, null, modifier = Modifier.size(14.dp), tint = Color(0xFF16A34A)) },
+                                modifier = Modifier.height(28.dp)
+                            )
+                            AssistChip(
+                                onClick = { checkedItems1stTake = emptySet() },
+                                label = { Text("Clear All", fontSize = 9.5.sp) },
+                                modifier = Modifier.height(28.dp)
+                            )
+                        }
+                        if (showTake2) {
+                            AssistChip(
+                                onClick = { checkedItems2ndTake = (0 until totalItems).toSet() },
+                                label = { Text("Check All (2nd)", fontSize = 9.5.sp, fontWeight = FontWeight.Bold) },
+                                modifier = Modifier.height(28.dp)
+                            )
+                        }
+                    }
 
                     // Checklist Header
                     Row(
@@ -286,15 +368,15 @@ fun TrainingCertificationDialog(
                             totalItems = totalItems,
                             percentageTake1 = percentage1,
                             dateTake1 = LocalDate.now().toString(),
-                            remarksTake1 = remarks1stTake,
+                            remarksTake1 = remarks1stTake.ifBlank { if (percentage1 >= currentModule.passingThresholdPercent) "PASSED" else "FAILED" },
                             checkedItemsTake2 = checkedItems2ndTake.joinToString(","),
                             scoreTake2 = score2,
                             percentageTake2 = percentage2,
                             dateTake2 = if (showTake2) LocalDate.now().toString() else null,
-                            remarksTake2 = remarks2ndTake,
+                            remarksTake2 = if (showTake2) remarks2ndTake.ifBlank { if (percentage2 >= currentModule.passingThresholdPercent) "PASSED" else "FAILED" } else null,
                             isCertified = isCertified
                         )
-                        TrainingPdfPrinter.printTrainingRecord(context, recordToPrint)
+                        TrainingPdfPrinter.printFullTrainingRecord(context, employee, trainingRecords, recordToPrint)
                     }
                 ) {
                     Icon(Icons.Default.Print, contentDescription = null, modifier = Modifier.size(16.dp))
@@ -321,12 +403,12 @@ fun TrainingCertificationDialog(
                             totalItems = totalItems,
                             percentageTake1 = percentage1,
                             dateTake1 = LocalDate.now().toString(),
-                            remarksTake1 = remarks1stTake,
+                            remarksTake1 = remarks1stTake.ifBlank { if (percentage1 >= currentModule.passingThresholdPercent) "PASSED" else "FAILED" },
                             checkedItemsTake2 = checkedItems2ndTake.joinToString(","),
                             scoreTake2 = score2,
                             percentageTake2 = percentage2,
                             dateTake2 = if (showTake2) LocalDate.now().toString() else null,
-                            remarksTake2 = remarks2ndTake,
+                            remarksTake2 = if (showTake2) remarks2ndTake.ifBlank { if (percentage2 >= currentModule.passingThresholdPercent) "PASSED" else "FAILED" } else null,
                             isCertified = isCertified
                         )
                         viewModel.saveTrainingRecord(newRecord)
