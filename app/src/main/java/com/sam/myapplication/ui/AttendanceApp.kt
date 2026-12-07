@@ -2279,14 +2279,6 @@ fun EmployeeListScreen(
                                             },
                                             leadingIcon = { Icon(Icons.Default.Assignment, null) }
                                         )
-                                        DropdownMenuItem(
-                                            text = { Text("Training & Certification (TKS)") },
-                                            onClick = {
-                                                showMenu = false
-                                                showTrainingDialog = true
-                                            },
-                                            leadingIcon = { Icon(Icons.Default.School, null, tint = Color(0xFFCC0000)) }
-                                        )
                                         if (loggedInEmployee?.isAdmin == true) {
                                             DropdownMenuItem(
                                                 text = { Text("Medal Countdown") },
@@ -4329,6 +4321,7 @@ fun EmployeeDetailScreen(
     var showAppraisalHistory by remember { mutableStateOf(false) }
     var targetAppraisalEmployee by remember { mutableStateOf<Employee?>(null) }
     var targetTrainingEmployee by remember { mutableStateOf<Employee?>(null) }
+    var targetTrainingStation by remember { mutableStateOf<String?>("Cashier") }
     var targetAppraisalRecord by remember { mutableStateOf<AppraisalRecord?>(null) }
     var showAppraisalDeleteConfirmation by remember { mutableStateOf(false) }
     var imageRefreshKey by remember { mutableLongStateOf(0L) }
@@ -4426,6 +4419,7 @@ fun EmployeeDetailScreen(
         com.sam.myapplication.ui.TrainingCertificationDialog(
             employee = targetTrainingEmployee!!,
             viewModel = viewModel,
+            targetStation = targetTrainingStation ?: "Cashier",
             onDismiss = { targetTrainingEmployee = null }
         )
     }
@@ -5313,6 +5307,59 @@ fun EmployeeDetailScreen(
                     }
                 }
 
+                // Station Certification & Training Manuals Section (TKS)
+                if (employee != null) {
+                    Spacer(Modifier.height(4.dp))
+                    Card(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f)),
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Column(modifier = Modifier.padding(12.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(Icons.Default.School, contentDescription = null, tint = Color(0xFFCC0000), modifier = Modifier.size(18.dp))
+                                    Spacer(Modifier.width(6.dp))
+                                    Text("Station Training & Certification (TKS)", fontWeight = FontWeight.Bold, fontSize = 12.5.sp)
+                                }
+                                Text("Tap station to train", fontSize = 9.5.sp, color = Color.Gray)
+                            }
+                            Spacer(Modifier.height(8.dp))
+                            val stationList = listOf("Team Leader", "Manager", "Assistant Manager", "Cashier", "Dispatch", "SS", "DJ", "CIC", "Assembler", "Fryer", "Backup", "Noodle", "So", "Buzzer", "Senior Crew", "Coordinator", "Milksha", "Soda", "Halo-Halo")
+                            FlowRow(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                stationList.forEach { pos ->
+                                    val isDone = employee.certifiedPositions?.contains(pos) == true
+                                    AssistChip(
+                                        onClick = {
+                                            targetTrainingStation = pos
+                                            targetTrainingEmployee = employee
+                                        },
+                                        label = { Text(pos, fontSize = 10.sp, fontWeight = if (isDone) FontWeight.Bold else FontWeight.Normal) },
+                                        leadingIcon = {
+                                            Icon(
+                                                if (isDone) Icons.Default.CheckCircle else Icons.Default.School,
+                                                contentDescription = null,
+                                                modifier = Modifier.size(12.dp),
+                                                tint = if (isDone) Color(0xFF16A34A) else Color(0xFFCC0000)
+                                            )
+                                        },
+                                        colors = if (isDone) AssistChipDefaults.assistChipColors(containerColor = Color(0xFFDCFCE7), labelColor = Color(0xFF15803D)) else AssistChipDefaults.assistChipColors(),
+                                        modifier = Modifier.height(28.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
                 if (loggedInEmployee?.id == (employee?.id ?: -1) || loggedInEmployee?.isAdmin == true) {
                     FlowRow(
                         modifier = Modifier
@@ -5372,6 +5419,20 @@ fun EmployeeDetailScreen(
                                 Icon(Icons.Default.Assignment, null, modifier = Modifier.size(16.dp))
                                 Spacer(Modifier.width(4.dp))
                                 Text("Performance Appraisal", style = MaterialTheme.typography.labelSmall, maxLines = 1)
+                            }
+                        }
+
+                        if (loggedInEmployee?.id == employeeId || loggedInEmployee?.isAdmin == true) {
+                            Button(
+                                onClick = { targetTrainingEmployee = employee },
+                                modifier = Modifier.height(48.dp),
+                                shape = MaterialTheme.shapes.medium,
+                                contentPadding = PaddingValues(horizontal = 12.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFCC0000))
+                            ) {
+                                Icon(Icons.Default.School, null, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(4.dp))
+                                Text("Training & Certification (TKS)", style = MaterialTheme.typography.labelSmall, maxLines = 1)
                             }
                         }
 

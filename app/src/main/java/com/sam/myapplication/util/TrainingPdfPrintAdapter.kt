@@ -49,10 +49,11 @@ object TrainingPdfPrinter {
             position = employee.position ?: "Cashier",
             agency = employee.department,
             dateHired = employee.dateHired,
-            moduleName = CashierTrainingData.modules.first().title
+            moduleName = CashierTrainingData.getModulesForStation(employee.position).first().title
         )
 
-        val totalModules = CashierTrainingData.modules.size
+        val stationModules = CashierTrainingData.getModulesForStation(primaryRecord.position ?: employee.position)
+        val totalModules = stationModules.size
         val sb = StringBuilder()
         sb.append("<!DOCTYPE html><html><head><meta charset='UTF-8'>")
         sb.append("<style>")
@@ -117,7 +118,7 @@ object TrainingPdfPrinter {
         sb.append("<th>Final Status</th>")
         sb.append("</tr>")
 
-        CashierTrainingData.modules.forEach { mod ->
+        stationModules.forEach { mod ->
             val rec = recordMap[mod.title]
             val hasRecord = rec != null
             val isPass = rec != null && (rec.isCertified || rec.percentageTake1 >= mod.passingThresholdPercent || rec.percentageTake2 >= mod.passingThresholdPercent)
@@ -147,7 +148,7 @@ object TrainingPdfPrinter {
         sb.append("</table>")
 
         // Overall Certification Verdict
-        val passedModules = CashierTrainingData.modules.count { mod ->
+        val passedModules = stationModules.count { mod ->
             val rec = recordMap[mod.title]
             rec != null && (rec.isCertified || rec.percentageTake1 >= mod.passingThresholdPercent || rec.percentageTake2 >= mod.passingThresholdPercent)
         }
@@ -167,7 +168,7 @@ object TrainingPdfPrinter {
         sb.append("</div>") // End Page 1
 
         // PAGES 2+: DETAILED CHECKLISTS FOR EACH MODULE
-        CashierTrainingData.modules.forEachIndexed { modIdx, mod ->
+        stationModules.forEachIndexed { modIdx, mod ->
             val rec = recordMap[mod.title]
             val take1Indices = rec?.checkedItemsTake1?.split(",")?.mapNotNull { it.trim().toIntOrNull() }?.toSet() ?: emptySet()
             val take2Indices = rec?.checkedItemsTake2?.split(",")?.mapNotNull { it.trim().toIntOrNull() }?.toSet() ?: emptySet()

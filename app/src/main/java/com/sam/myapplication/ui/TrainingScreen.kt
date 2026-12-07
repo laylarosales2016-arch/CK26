@@ -34,14 +34,18 @@ import java.time.ZoneOffset
 fun TrainingCertificationDialog(
     employee: Employee,
     viewModel: AttendanceViewModel,
+    targetStation: String? = null,
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
     val allEmployees by viewModel.allEmployees.collectAsState(initial = emptyList())
     val trainingRecords by viewModel.getTrainingRecordsForEmployee(employee.employeeNo ?: employee.id).collectAsState(initial = emptyList())
 
+    val activeStation = targetStation ?: employee.position ?: "Cashier"
+    val stationModules = remember(activeStation) { CashierTrainingData.getModulesForStation(activeStation) }
+
     var selectedModuleIndex by remember { mutableIntStateOf(0) }
-    val currentModule = CashierTrainingData.modules[selectedModuleIndex]
+    val currentModule = stationModules[selectedModuleIndex.coerceIn(0, stationModules.lastIndex)]
 
     var trainerName by remember { mutableStateOf("") }
     var trainerPos by remember { mutableStateOf("Trainer / MOD") }
@@ -165,7 +169,7 @@ fun TrainingCertificationDialog(
                     edgePadding = 0.dp,
                     modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)
                 ) {
-                    CashierTrainingData.modules.forEachIndexed { idx, mod ->
+                    stationModules.forEachIndexed { idx, mod ->
                         val isDone = trainingRecords.any { it.moduleName == mod.title && (it.percentageTake1 >= mod.passingThresholdPercent || it.percentageTake2 >= mod.passingThresholdPercent) }
                         Tab(
                             selected = selectedModuleIndex == idx,
@@ -410,7 +414,7 @@ fun TrainingCertificationDialog(
                         val recordToPrint = TrainingRecord(
                             employeeId = employee.employeeNo ?: employee.id,
                             employeeName = "${employee.firstName ?: ""} ${employee.lastName ?: ""}".trim(),
-                            position = employee.position ?: "Cashier",
+                            position = activeStation,
                             agency = employee.department,
                             dateHired = employee.dateHired,
                             trainingStartDate = startDate,
@@ -445,7 +449,7 @@ fun TrainingCertificationDialog(
                         val newRecord = TrainingRecord(
                             employeeId = employee.employeeNo ?: employee.id,
                             employeeName = "${employee.firstName ?: ""} ${employee.lastName ?: ""}".trim(),
-                            position = employee.position ?: "Cashier",
+                            position = activeStation,
                             agency = employee.department,
                             dateHired = employee.dateHired,
                             trainingStartDate = startDate,
