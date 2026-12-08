@@ -1075,6 +1075,25 @@ class AttendanceViewModel(
                 }
             }
 
+            // Auto-trigger / Auto-remove IR for Lateness in Attendance
+            val emp = allEmployees.value.find { it.id == employeeId || it.employeeNo == employeeId } ?: repository.getEmployeeById(employeeId)
+            if (emp != null) {
+                val isLate = statusNotes.containsKey(AttendanceStatus.LATE) || statusNotes.containsKey(AttendanceStatus.OVERBREAK)
+                val lateNote = (statusNotes[AttendanceStatus.LATE] ?: statusNotes[AttendanceStatus.OVERBREAK] ?: "").lowercase()
+                
+                val matchMins = Regex("""\((\d+)\s*mins?\)""", RegexOption.IGNORE_CASE).find(lateNote)
+                    ?: Regex("""(\d+)\s*min""", RegexOption.IGNORE_CASE).find(lateNote)
+                val minsLate = matchMins?.groupValues?.get(1)?.toIntOrNull()
+                    ?: if (isLate || lateNote.contains("5 min") || lateNote.contains("5+ min")) 5 else 0
+
+                if (minsLate >= 5) {
+                    val shift = if (lateNote.isNotBlank()) lateNote else "08:00 AM - 05:00 PM"
+                    triggerAutomaticIRForLateness(emp, minsLate, date, shift)
+                } else if (!isLate) {
+                    removeAutomaticIRForDate(emp, date)
+                }
+            }
+
             uploadEmployeeData(employeeId) {
                 _syncStatus.value = if (it) "Attendance synced" else "Attendance saved locally"
             }
@@ -1096,6 +1115,9 @@ class AttendanceViewModel(
             _syncStatus.value = "Deleting attendance..."
             val emp = repository.getEmployeeById(employeeId) ?: allEmployees.value.find { it.id == employeeId }
             val empNo = emp?.employeeNo ?: employeeId
+
+            // Auto-remove Late IR form if one was created for this date
+            emp?.let { removeAutomaticIRForDate(it, date) }
 
             // Check if deleted attendance was SUSPENDED to return 1 day back
             val oldRecords = repository.allAttendanceRecords.first().filter { (it.employeeId == employeeId || it.employeeId == empNo) && it.date == date }
@@ -1431,11 +1453,32 @@ class AttendanceViewModel(
     fun saveSchedule(schedule: EmployeeSchedule) {
         viewModelScope.launch { 
             repository.saveScheduleSafe(schedule)
+
+            val emp = allEmployees.value.find { it.id == schedule.employeeId || it.employeeNo == schedule.employeeId }
+            if (emp != null) {
+                val text = "${schedule.scheduleText ?: ""} ${schedule.tag ?: ""} ${schedule.superscript ?: ""}".lowercase()
+                val matchMins = Regex("""\((\d+)\s*mins?\)""", RegexOption.IGNORE_CASE).find(text)
+                    ?: Regex("""(\d+)\s*min""", RegexOption.IGNORE_CASE).find(text)
+                val mins = matchMins?.groupValues?.get(1)?.toIntOrNull()
+                    ?: if (text.contains("5 min") || text.contains("5+ min") || text.contains("late")) 5 else 0
+
+                if (mins >= 5) {
+                    val shift = schedule.scheduleText ?: "08:00 AM - 05:00 PM"
+                    triggerAutomaticIRForLateness(emp, mins, schedule.date, shift)
+                } else if (text.contains("normal") || schedule.tag == "RD" || schedule.tag == null) {
+                    removeAutomaticIRForDate(emp, schedule.date)
+                }
+            }
         }
     }
 
     fun deleteSchedule(schedule: EmployeeSchedule) {
         viewModelScope.launch { 
+            val emp = allEmployees.value.find { it.id == schedule.employeeId || it.employeeNo == schedule.employeeId }
+            if (emp != null) {
+                removeAutomaticIRForDate(emp, schedule.date)
+            }
+
             repository.deleteScheduleDirect(schedule)
             launch(Dispatchers.IO) {
                 try {
