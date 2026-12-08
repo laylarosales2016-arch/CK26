@@ -1075,6 +1075,10 @@ class SupabaseSyncManager(
                         }
                     }
 
+                    val place = obj["place"]?.jsonPrimitive?.contentOrNull ?: "Store Location"
+                    val witnessedBy = obj["witnessed_by"]?.jsonPrimitive?.contentOrNull ?: "MOD / Superior"
+                    val explanation = obj["explanation"]?.jsonPrimitive?.contentOrNull ?: ""
+
                     com.example.cod.model.IncidentReport(
                         id = id,
                         title = title,
@@ -1090,6 +1094,9 @@ class SupabaseSyncManager(
                         offenseCount = offenseCount,
                         recommendedPenalty = penalty,
                         details = details,
+                        place = place,
+                        witnessedBy = witnessedBy,
+                        explanation = explanation,
                         complaintFormUris = complaintFormUris,
                         employeeIrPhotoUris = employeeIrPhotoUris,
                         rtwFusionFormUris = rtwFusionFormUris,
@@ -1149,6 +1156,9 @@ class SupabaseSyncManager(
                 put("offense_count", JsonPrimitive(updatedReport.offenseCount))
                 put("recommended_penalty", JsonPrimitive(updatedReport.recommendedPenalty))
                 put("details", JsonPrimitive(updatedReport.details))
+                put("place", JsonPrimitive(updatedReport.place))
+                put("witnessed_by", JsonPrimitive(updatedReport.witnessedBy))
+                put("explanation", JsonPrimitive(updatedReport.explanation))
                 put("complaint_form_uris", json.encodeToJsonElement(updatedReport.complaintFormUris))
                 put("employee_ir_photo_uris", json.encodeToJsonElement(updatedReport.employeeIrPhotoUris))
                 put("rtw_fusion_form_uris", json.encodeToJsonElement(updatedReport.rtwFusionFormUris))

@@ -40,6 +40,7 @@ data class RuleSection(
 
 enum class ReportStatus(val label: String) {
     PENDING("Pending Review"),
+    PENDING_EXPLANATION("Pending Explanation"),
     UNDER_INVESTIGATION("Under Investigation"),
     RESOLVED("Resolved"),
     DISMISSED("Dismissed")
@@ -67,6 +68,9 @@ data class IncidentReport(
     val offenseCount: String = "None",
     val recommendedPenalty: String = "None",
     val details: String,
+    val place: String = "Store Location",
+    val witnessedBy: String = "MOD / Superior",
+    val explanation: String = "",
     val complaintFormUris: List<String> = emptyList(),
     val employeeIrPhotoUris: List<String> = emptyList(),
     val rtwFusionFormUris: List<String> = emptyList(),

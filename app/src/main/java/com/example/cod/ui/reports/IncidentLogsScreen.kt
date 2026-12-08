@@ -1361,6 +1361,7 @@ fun DetailRow(label: String, value: String) {
 fun getStatusColor(status: ReportStatus): Color {
     return when (status) {
         ReportStatus.PENDING -> Color(0xFFF57C00)
+        ReportStatus.PENDING_EXPLANATION -> Color(0xFFE65100)
         ReportStatus.UNDER_INVESTIGATION -> Color(0xFF0288D1)
         ReportStatus.RESOLVED -> Color(0xFF388E3C)
         ReportStatus.DISMISSED -> Color(0xFF757575)
