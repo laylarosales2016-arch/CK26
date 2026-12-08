@@ -3159,7 +3159,7 @@
     }
 
     function getScheduledTeamLeaderForDate(dateStr) {
-        const leaderKeywords = ["team leader", "tl", "so", "manager", "assistant manager", "supervisor", "mod"];
+        const leaderKeywords = ["team leader", "tl"];
 
         if (Array.isArray(window.cachedSchedules) && Array.isArray(window.employees)) {
             for (const s of window.cachedSchedules) {
@@ -3174,7 +3174,7 @@
                         if (!isOff && leaderKeywords.some(k => pos.includes(k))) {
                             return {
                                 name: `${emp.first_name || ''} ${emp.last_name || ''}`.trim(),
-                                position: emp.position || s.position || "Team Leader"
+                                position: "Team Leader"
                             };
                         }
                     }
@@ -3190,12 +3190,12 @@
             if (tl) {
                 return {
                     name: `${tl.first_name || ''} ${tl.last_name || ''}`.trim(),
-                    position: tl.position || "Team Leader"
+                    position: "Team Leader"
                 };
             }
         }
 
-        return { name: "Store Manager / MOD", position: "Superior / MOD" };
+        return { name: "Team Leader", position: "Team Leader" };
     }
 
     function printOfficialIRForm(reportId) {
@@ -3207,12 +3207,14 @@
         const empPos = (currentVaultEmp ? currentVaultEmp.position : 'Crew Member') || 'Crew Member';
         const storeName = 'Chowking SM Clark';
         const incDate = r.incident_date || r.date || new Date().toISOString().split('T')[0];
-        const incTime = r.incident_time || '08:00 AM - 05:00 PM';
+
+        const rawTime = r.incident_time || '';
+        const incTime = (rawTime && !rawTime.toLowerCase().includes('min')) ? rawTime : '08:00 AM - 05:00 PM';
         const incPlace = 'Chowking SM Clark';
 
         const tl = getScheduledTeamLeaderForDate(incDate);
-        const witnessName = (r.witnessed_by && r.witnessed_by !== 'MOD / Superior' && r.witnessed_by !== '') ? r.witnessed_by : tl.name;
-        const witnessPos = tl.position;
+        const superiorName = tl.name;
+        const superiorPos = "Team Leader";
 
         const offense = r.rule_description || r.title || 'Tardiness: Late arrival';
         const explanation = (document.getElementById('ir-modal-explanation-input') ? document.getElementById('ir-modal-explanation-input').value : '') || r.explanation || 'No statement submitted.';
@@ -3280,9 +3282,6 @@
                             <td><strong>Time:</strong> ${incTime}</td>
                             <td><strong>Place:</strong> ${incPlace}</td>
                         </tr>
-                        <tr>
-                            <td colspan="3"><strong>Witnessed By:</strong> ${witnessName} (${witnessPos})</td>
-                        </tr>
                     </table>
                     <p style="margin-top: 8px; margin-bottom: 0;"><strong>Offense / Violation:</strong> ${offense}</p>
                     ${r.details ? `<p style="margin-top: 4px; font-style: italic; color: #444;">"${r.details}"</p>` : ''}
@@ -3297,7 +3296,11 @@
                             <div class="sig-line">Submitted By: ${empName}<br><span style="font-weight: normal; font-size: 9pt;">Date: ${incDate}</span></div>
                         </td>
                         <td>
-                            <div class="sig-line">Witnessed / Received By: ${witnessName}<br><span style="font-weight: normal; font-size: 9pt;">${witnessPos}</span></div>
+                            <div class="sig-line">Superior: ${superiorName}<br><span style="font-weight: normal; font-size: 9pt;">${superiorPos}</span></div>
+                        </td>
+                    </tr>
+                </table>
+            </div></body></html>`;
                         </td>
                     </tr>
                 </table>

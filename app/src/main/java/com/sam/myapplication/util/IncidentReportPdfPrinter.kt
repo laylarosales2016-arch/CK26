@@ -15,7 +15,7 @@ object IncidentReportPdfPrinter {
         employee: Employee,
         report: IncidentReport,
         witnessName: String = "",
-        witnessPosition: String = "Team Leader / Superior"
+        witnessPosition: String = "Team Leader"
     ) {
         val webView = WebView(context)
         webView.webViewClient = object : WebViewClient() {
@@ -41,10 +41,14 @@ object IncidentReportPdfPrinter {
         val empPos = employee.position ?: "Crew Member"
         val storeName = "Chowking SM Clark"
         val incDate = report.incidentDate.ifBlank { report.date }
-        val incTime = report.incidentTime.ifBlank { "08:00 AM - 05:00 PM" }
+
+        // Ensure time displays scheduled shift time (e.g. 08:00 AM - 05:00 PM) instead of "(5 mins)"
+        val rawTime = report.incidentTime
+        val incTime = if (rawTime.isNotBlank() && !rawTime.lowercase().contains("min")) rawTime else "08:00 AM - 05:00 PM"
+
         val incPlace = "Chowking SM Clark"
-        val witness = witnessName.ifBlank { report.witnessedBy.ifBlank { "_________________" } }
-        val witnessTitle = witnessPosition.ifBlank { "Team Leader / MOD" }
+        val superiorName = witnessName.ifBlank { "Team Leader" }
+        val superiorTitle = "Team Leader"
         val offense = report.ruleDescription.ifBlank { report.title }
         val explanation = report.explanation.ifBlank { "No statement submitted." }
 
@@ -102,9 +106,6 @@ object IncidentReportPdfPrinter {
         sb.append("        <td><strong>Time:</strong> ").append(incTime).append("</td>")
         sb.append("        <td><strong>Place:</strong> ").append(incPlace).append("</td>")
         sb.append("      </tr>")
-        sb.append("      <tr>")
-        sb.append("        <td colspan='3'><strong>Witnessed By:</strong> ").append(witness).append(" (").append(witnessTitle).append(")</td>")
-        sb.append("      </tr>")
         sb.append("    </table>")
         sb.append("    <p style='margin-top: 8px; margin-bottom: 0;'><strong>Offense / Violation:</strong> ").append(offense).append("</p>")
         if (report.details.isNotBlank()) {
@@ -118,7 +119,7 @@ object IncidentReportPdfPrinter {
         sb.append("  <table class='sig-table'>")
         sb.append("    <tr>")
         sb.append("      <td><div class='sig-line'>Submitted By: ").append(empName).append("<br><span style='font-weight: normal; font-size: 9pt;'>Date: ").append(incDate).append("</span></div></td>")
-        sb.append("      <td><div class='sig-line'>Witnessed / Received By: ").append(witness).append("<br><span style='font-weight: normal; font-size: 9pt;'>").append(witnessTitle).append("</span></div></td>")
+        sb.append("      <td><div class='sig-line'>Superior: ").append(superiorName).append("<br><span style='font-weight: normal; font-size: 9pt;'>").append(superiorTitle).append("</span></div></td>")
         sb.append("    </tr>")
         sb.append("  </table>")
 
