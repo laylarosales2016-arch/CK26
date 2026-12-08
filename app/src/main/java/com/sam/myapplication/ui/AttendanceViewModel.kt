@@ -2480,6 +2480,53 @@ class AttendanceViewModel(
         ?: prefs.getString("permit_portal_pass", null)
         ?: ""
 
+    val codReports = com.example.cod.data.CODRepository.reportsFlow
+
+    fun saveIncidentReport(report: com.example.cod.model.IncidentReport) {
+        com.example.cod.data.CODRepository.addReport(report, context)
+        viewModelScope.launch(Dispatchers.IO) {
+            supabaseSync.uploadCODReport(report)
+        }
+    }
+
+    fun updateIncidentReport(report: com.example.cod.model.IncidentReport) {
+        com.example.cod.data.CODRepository.updateReport(report, context)
+        viewModelScope.launch(Dispatchers.IO) {
+            supabaseSync.uploadCODReport(report)
+        }
+    }
+
+    fun deleteIncidentReport(reportId: String) {
+        com.example.cod.data.CODRepository.deleteReport(reportId, context)
+        viewModelScope.launch(Dispatchers.IO) {
+            supabaseSync.deleteCODReportFromSupabase(reportId)
+        }
+    }
+
+    fun triggerAutomaticIRForLateness(employee: Employee, latenessMinutes: Int, dateStr: String, shiftTimeStr: String = "08:00 AM - 05:00 PM") {
+        if (latenessMinutes < 5) return
+        val reportId = "IR-${employee.employeeNo ?: employee.id}-${dateStr.replace("-", "")}"
+        val newReport = com.example.cod.model.IncidentReport(
+            id = reportId,
+            title = "Tardiness Notice: Late by $latenessMinutes minutes",
+            offenderName = "${employee.firstName ?: ""} ${employee.lastName ?: ""}".trim(),
+            offenderNames = listOf("${employee.firstName ?: ""} ${employee.lastName ?: ""}".trim()),
+            department = "Chowking SM Clark",
+            date = dateStr,
+            incidentDate = dateStr,
+            incidentTime = shiftTimeStr.ifBlank { "08:00 AM - 05:00 PM" },
+            incidentSource = "Late",
+            ruleDescription = "Tardiness - Arrived $latenessMinutes minutes late on $dateStr",
+            details = "Member employee arrived $latenessMinutes minutes late on $dateStr.",
+            place = "Chowking SM Clark",
+            witnessedBy = "",
+            explanation = "",
+            status = com.example.cod.model.ReportStatus.PENDING_EXPLANATION,
+            timestamp = System.currentTimeMillis()
+        )
+        saveIncidentReport(newReport)
+    }
+
     class Factory(
         private val repository: AttendanceRepository,
         private val authService: GoogleAuthService,

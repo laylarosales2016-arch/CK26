@@ -4322,6 +4322,7 @@ fun EmployeeDetailScreen(
     var targetAppraisalEmployee by remember { mutableStateOf<Employee?>(null) }
     var targetTrainingEmployee by remember { mutableStateOf<Employee?>(null) }
     var targetTrainingStation by remember { mutableStateOf<String?>("Cashier") }
+    var showEmployeeIRManager by remember { mutableStateOf(false) }
     var targetAppraisalRecord by remember { mutableStateOf<AppraisalRecord?>(null) }
     var showAppraisalDeleteConfirmation by remember { mutableStateOf(false) }
     var imageRefreshKey by remember { mutableLongStateOf(0L) }
@@ -4421,6 +4422,14 @@ fun EmployeeDetailScreen(
             viewModel = viewModel,
             targetStation = targetTrainingStation ?: "Cashier",
             onDismiss = { targetTrainingEmployee = null }
+        )
+    }
+
+    if (showEmployeeIRManager && employee != null) {
+        EmployeeIRManagerDialog(
+            employee = employee,
+            viewModel = viewModel,
+            onDismiss = { showEmployeeIRManager = false }
         )
     }
 
@@ -5433,6 +5442,20 @@ fun EmployeeDetailScreen(
                                 Icon(Icons.Default.School, null, modifier = Modifier.size(16.dp))
                                 Spacer(Modifier.width(4.dp))
                                 Text("Training & Certification (TKS)", style = MaterialTheme.typography.labelSmall, maxLines = 1)
+                            }
+                        }
+
+                        if (loggedInEmployee?.id == employeeId || loggedInEmployee?.isAdmin == true) {
+                            Button(
+                                onClick = { showEmployeeIRManager = true },
+                                modifier = Modifier.height(48.dp),
+                                shape = MaterialTheme.shapes.medium,
+                                contentPadding = PaddingValues(horizontal = 12.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFD32F2F))
+                            ) {
+                                Icon(Icons.Default.Info, null, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(4.dp))
+                                Text("Incident Report (IR)", style = MaterialTheme.typography.labelSmall, maxLines = 1)
                             }
                         }
 
@@ -11965,6 +11988,465 @@ fun PasswordChangerDialog(
             }
         )
     }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun EmployeeIRManagerDialog(
+    employee: Employee,
+    viewModel: AttendanceViewModel,
+    onDismiss: () -> Unit
+) {
+    val context = LocalContext.current
+    val codReports by viewModel.codReports.collectAsState(initial = emptyList())
+    val loggedInEmployee by viewModel.loggedInEmployee.collectAsState()
+    val allSchedules by viewModel.allSchedules.collectAsState(initial = emptyList())
+    val allEmployees by viewModel.allEmployees.collectAsState(initial = emptyList())
+
+    val empName = "${employee.firstName ?: ""} ${employee.lastName ?: ""}".trim()
+    val empNo = employee.employeeNo ?: employee.id
+    val fn = employee.firstName ?: ""
+
+    val empReports = remember(codReports, empNo, empName) {
+        codReports.filter { r ->
+            r.id.contains(empNo) ||
+            r.offenderName.equals(empName, ignoreCase = true) ||
+            (fn.isNotBlank() && r.offenderName.contains(fn, ignoreCase = true))
+        }.sortedByDescending { it.timestamp }
+    }
+
+    var showCreateDialog by remember { mutableStateOf(false) }
+    var reportToEdit by remember { mutableStateOf<com.example.cod.model.IncidentReport?>(null) }
+    var reportToExplain by remember { mutableStateOf<com.example.cod.model.IncidentReport?>(null) }
+    var reportToDelete by remember { mutableStateOf<com.example.cod.model.IncidentReport?>(null) }
+
+    val isAdmin = loggedInEmployee?.isAdmin == true || (loggedInEmployee?.position ?: "").lowercase().let {
+        it.contains("manager") || it.contains("supervisor") || it.contains("team leader") || it.contains("so") || it.contains("mod") || it.contains("admin")
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Default.Info, contentDescription = null, tint = Color(0xFFD32F2F), modifier = Modifier.size(22.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text("Incident Reports (IR)", fontWeight = FontWeight.Black, fontSize = 16.sp, color = Color(0xFFD32F2F))
+                    }
+                    IconButton(onClick = onDismiss) { Icon(Icons.Default.Close, null) }
+                }
+                Spacer(Modifier.height(4.dp))
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)),
+                    shape = RoundedCornerShape(8.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(modifier = Modifier.padding(8.dp)) {
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text("Member: $empName", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                            Text("ID: #$empNo", fontWeight = FontWeight.Bold, fontSize = 12.sp, color = MaterialTheme.colorScheme.primary)
+                        }
+                        Text("Unit: Chowking SM Clark • Position: ${employee.position ?: "Crew"}", fontSize = 10.5.sp)
+                    }
+                }
+            }
+        },
+        text = {
+            Column(modifier = Modifier.fillMaxWidth().heightIn(max = 450.dp)) {
+                if (isAdmin) {
+                    Button(
+                        onClick = { showCreateDialog = true },
+                        modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFD32F2F)),
+                        shape = RoundedCornerShape(8.dp)
+                    ) {
+                        Icon(Icons.Default.Add, null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("+ Issue New IR Form", fontWeight = FontWeight.Bold, fontSize = 11.5.sp)
+                    }
+                }
+
+                if (empReports.isEmpty()) {
+                    Box(modifier = Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+                        Text("No incident reports found for this employee.", fontSize = 11.sp, color = Color.Gray, fontWeight = FontWeight.Medium)
+                    }
+                } else {
+                    LazyColumn(
+                        modifier = Modifier.fillMaxWidth().weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        items(empReports, key = { it.id }) { report ->
+                            val isPendingExp = report.explanation.isBlank() && report.status != com.example.cod.model.ReportStatus.RESOLVED && report.status != com.example.cod.model.ReportStatus.DISMISSED
+
+                            Card(
+                                modifier = Modifier.fillMaxWidth(),
+                                colors = CardDefaults.cardColors(containerColor = if (isPendingExp) Color(0xFFFFF3E0) else MaterialTheme.colorScheme.surface),
+                                border = androidx.compose.foundation.BorderStroke(1.dp, if (isPendingExp) Color(0xFFFB8C00) else Color.LightGray),
+                                shape = RoundedCornerShape(10.dp)
+                            ) {
+                                Column(modifier = Modifier.padding(10.dp).fillMaxWidth()) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(report.id, fontWeight = FontWeight.Black, fontSize = 10.sp, color = MaterialTheme.colorScheme.primary)
+                                        Surface(
+                                            color = when (report.status) {
+                                                com.example.cod.model.ReportStatus.RESOLVED -> Color(0xFF16A34A)
+                                                com.example.cod.model.ReportStatus.DISMISSED -> Color.Gray
+                                                else -> Color(0xFFE65100)
+                                            },
+                                            shape = RoundedCornerShape(4.dp)
+                                        ) {
+                                            Text(
+                                                report.status.label.uppercase(),
+                                                color = Color.White,
+                                                fontWeight = FontWeight.Bold,
+                                                fontSize = 8.5.sp,
+                                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                            )
+                                        }
+                                    }
+
+                                    Spacer(Modifier.height(4.dp))
+                                    Text(report.title.ifBlank { "Incident Report" }, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                                    Text("Rule / Violation: ${report.ruleDescription}", fontSize = 10.5.sp, color = Color(0xFFC62828))
+                                    Text("Date: ${report.incidentDate} • Shift: ${report.incidentTime} • Place: Chowking SM Clark", fontSize = 10.sp, color = Color.DarkGray)
+
+                                    Spacer(Modifier.height(6.dp))
+                                    if (report.explanation.isNotBlank()) {
+                                        Surface(
+                                            color = Color(0xFFDCFCE7),
+                                            shape = RoundedCornerShape(6.dp),
+                                            modifier = Modifier.fillMaxWidth()
+                                        ) {
+                                            Column(modifier = Modifier.padding(6.dp)) {
+                                                Text("✔ Employee Explanation Submitted:", fontWeight = FontWeight.Bold, fontSize = 9.5.sp, color = Color(0xFF15803D))
+                                                Text("\"${report.explanation}\"", fontSize = 10.sp, fontStyle = androidx.compose.ui.text.font.FontStyle.Italic)
+                                            }
+                                        }
+                                    } else {
+                                        Surface(
+                                            color = Color(0xFFFFEBEE),
+                                            shape = RoundedCornerShape(6.dp),
+                                            modifier = Modifier.fillMaxWidth()
+                                        ) {
+                                            Text("⚠️ Pending Employee Statement (\"WHAT HAPPENED?\")", fontWeight = FontWeight.Bold, fontSize = 9.5.sp, color = Color(0xFFC62828), modifier = Modifier.padding(6.dp))
+                                        }
+                                    }
+
+                                    Spacer(Modifier.height(8.dp))
+
+                                    // Action Buttons Bar
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                            if (isAdmin) {
+                                                IconButton(
+                                                    onClick = { reportToEdit = report },
+                                                    modifier = Modifier.size(28.dp)
+                                                ) {
+                                                    Icon(Icons.Default.Edit, contentDescription = "Edit IR", modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.primary)
+                                                }
+                                                IconButton(
+                                                    onClick = { reportToDelete = report },
+                                                    modifier = Modifier.size(28.dp)
+                                                ) {
+                                                    Icon(Icons.Default.Delete, contentDescription = "Delete IR", modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.error)
+                                                }
+                                            }
+                                        }
+
+                                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                            OutlinedButton(
+                                                onClick = {
+                                                    // Find scheduled team leader for that date
+                                                    val leaderKeywords = listOf("team leader", "tl", "so", "manager", "assistant manager", "supervisor", "mod")
+                                                    val incDate = report.incidentDate.ifBlank { report.date }
+                                                    val dayScheds = allSchedules.filter { it.date == incDate }
+                                                    var witnessName = "Store Manager / MOD"
+                                                    var witnessPos = "Superior / MOD"
+
+                                                    for (s in dayScheds) {
+                                                        val emp = allEmployees.find { (it.employeeNo ?: it.id) == s.employeeId }
+                                                        if (emp != null) {
+                                                            val pos = (emp.position ?: s.position ?: "").lowercase()
+                                                            val txt = (s.scheduleText ?: s.tag ?: "").lowercase()
+                                                            val isOff = txt.contains("rd") || txt.contains("off") || txt.contains("absent")
+                                                            if (!isOff && leaderKeywords.any { pos.contains(it) }) {
+                                                                witnessName = "${emp.firstName ?: ""} ${emp.lastName ?: ""}".trim()
+                                                                witnessPos = emp.position ?: s.position ?: "Team Leader"
+                                                                break
+                                                            }
+                                                        }
+                                                    }
+                                                    com.sam.myapplication.util.IncidentReportPdfPrinter.printOfficialIRForm(
+                                                        context,
+                                                        employee,
+                                                        report,
+                                                        witnessName,
+                                                        witnessPos
+                                                    )
+                                                },
+                                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+                                                modifier = Modifier.height(30.dp)
+                                            ) {
+                                                Icon(Icons.Default.Print, null, modifier = Modifier.size(12.dp))
+                                                Spacer(Modifier.width(4.dp))
+                                                Text("Print PDF", fontSize = 10.sp)
+                                            }
+
+                                            Button(
+                                                onClick = { reportToExplain = report },
+                                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+                                                modifier = Modifier.height(30.dp),
+                                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0288D1))
+                                            ) {
+                                                Icon(Icons.Default.Edit, null, modifier = Modifier.size(12.dp))
+                                                Spacer(Modifier.width(4.dp))
+                                                Text("Explain Form", fontSize = 10.sp)
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) { Text("Close") }
+        }
+    )
+
+    if (showCreateDialog) {
+        CreateOrEditIRDialog(
+            employee = employee,
+            existingReport = null,
+            viewModel = viewModel,
+            onDismiss = { showCreateDialog = false }
+        )
+    }
+
+    if (reportToEdit != null) {
+        CreateOrEditIRDialog(
+            employee = employee,
+            existingReport = reportToEdit,
+            viewModel = viewModel,
+            onDismiss = { reportToEdit = null }
+        )
+    }
+
+    if (reportToExplain != null) {
+        IRExplanationsDialog(
+            employee = employee,
+            report = reportToExplain!!,
+            viewModel = viewModel,
+            onDismiss = { reportToExplain = null }
+        )
+    }
+
+    if (reportToDelete != null) {
+        AlertDialog(
+            onDismissRequest = { reportToDelete = null },
+            title = { Text("Delete IR Form") },
+            text = { Text("Are you sure you want to delete this Incident Report (#${reportToDelete!!.id})? This action cannot be undone.") },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        viewModel.deleteIncidentReport(reportToDelete!!.id)
+                        reportToDelete = null
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
+                ) { Text("Delete") }
+            },
+            dismissButton = {
+                TextButton(onClick = { reportToDelete = null }) { Text("Cancel") }
+            }
+        )
+    }
+}
+
+@Composable
+fun CreateOrEditIRDialog(
+    employee: Employee,
+    existingReport: com.example.cod.model.IncidentReport?,
+    viewModel: AttendanceViewModel,
+    onDismiss: () -> Unit
+) {
+    val context = LocalContext.current
+    val todayStr = remember { java.time.LocalDate.now().toString() }
+
+    var title by remember { mutableStateOf(existingReport?.title ?: "Tardiness Notice") }
+    var ruleDesc by remember { mutableStateOf(existingReport?.ruleDescription ?: "Tardiness / Offense") }
+    var incDate by remember { mutableStateOf(existingReport?.incidentDate ?: todayStr) }
+    var shiftTime by remember { mutableStateOf(existingReport?.incidentTime ?: "08:00 AM - 05:00 PM") }
+    var details by remember { mutableStateOf(existingReport?.details ?: "") }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(if (existingReport == null) "Issue IR Form" else "Edit IR Form", fontWeight = FontWeight.Bold, fontSize = 15.sp) },
+        text = {
+            Column(modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Member: ${employee.firstName ?: ""} ${employee.lastName ?: ""} • Chowking SM Clark", fontSize = 11.sp, color = Color.Gray)
+
+                OutlinedTextField(
+                    value = title,
+                    onValueChange = { title = it },
+                    label = { Text("Title / Offense Notice") },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true
+                )
+
+                OutlinedTextField(
+                    value = ruleDesc,
+                    onValueChange = { ruleDesc = it },
+                    label = { Text("Rule Violation Description") },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true
+                )
+
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = incDate,
+                        onValueChange = { incDate = it },
+                        label = { Text("Incident Date") },
+                        modifier = Modifier.weight(1f),
+                        singleLine = true
+                    )
+                    OutlinedTextField(
+                        value = shiftTime,
+                        onValueChange = { shiftTime = it },
+                        label = { Text("Scheduled Shift Time") },
+                        modifier = Modifier.weight(1f),
+                        singleLine = true
+                    )
+                }
+
+                OutlinedTextField(
+                    value = details,
+                    onValueChange = { details = it },
+                    label = { Text("Incident Details / Remarks") },
+                    modifier = Modifier.fillMaxWidth().height(90.dp)
+                )
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = {
+                    val empNo = employee.employeeNo ?: employee.id
+                    val empName = "${employee.firstName ?: ""} ${employee.lastName ?: ""}".trim()
+                    val irId = existingReport?.id ?: "IR-$empNo-${System.currentTimeMillis() % 1000000}"
+
+                    val newReport = com.example.cod.model.IncidentReport(
+                        id = irId,
+                        title = title.ifBlank { "Tardiness Notice" },
+                        offenderName = empName,
+                        offenderNames = listOf(empName),
+                        department = "Chowking SM Clark",
+                        date = incDate,
+                        incidentDate = incDate,
+                        incidentTime = shiftTime.ifBlank { "08:00 AM - 05:00 PM" },
+                        incidentSource = existingReport?.incidentSource ?: "Late",
+                        ruleDescription = ruleDesc.ifBlank { title },
+                        details = details,
+                        place = "Chowking SM Clark",
+                        witnessedBy = "",
+                        explanation = existingReport?.explanation ?: "",
+                        status = existingReport?.status ?: com.example.cod.model.ReportStatus.PENDING_EXPLANATION,
+                        timestamp = System.currentTimeMillis()
+                    )
+
+                    if (existingReport == null) {
+                        viewModel.saveIncidentReport(newReport)
+                    } else {
+                        viewModel.updateIncidentReport(newReport)
+                    }
+                    onDismiss()
+                },
+                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFD32F2F))
+            ) {
+                Text("Save & Send to Profile")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Cancel") }
+        }
+    )
+}
+
+@Composable
+fun IRExplanationsDialog(
+    employee: Employee,
+    report: com.example.cod.model.IncidentReport,
+    viewModel: AttendanceViewModel,
+    onDismiss: () -> Unit
+) {
+    var explanationText by remember { mutableStateOf(report.explanation) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Column {
+                Text("FUSION Member's Report (IR)", fontWeight = FontWeight.Black, fontSize = 15.sp, color = Color(0xFFD32F2F))
+                Text("Member: ${employee.firstName ?: ""} ${employee.lastName ?: ""} • Chowking SM Clark", fontSize = 11.sp, color = Color.Gray)
+            }
+        },
+        text = {
+            Column(modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)),
+                    shape = RoundedCornerShape(8.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(modifier = Modifier.padding(8.dp)) {
+                        Text("📅 Date: ${report.incidentDate} • ⏰ Shift: ${report.incidentTime}", fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                        Text("📍 Place: Chowking SM Clark", fontSize = 10.5.sp)
+                        Spacer(Modifier.height(4.dp))
+                        Text("⚠️ Offense: ${report.ruleDescription}", fontWeight = FontWeight.Bold, fontSize = 11.sp, color = Color(0xFFC62828))
+                        if (report.details.isNotBlank()) Text("\"${report.details}\"", fontSize = 10.sp, fontStyle = androidx.compose.ui.text.font.FontStyle.Italic)
+                    }
+                }
+
+                Text("WHAT HAPPENED? / Employee Statement & Explanation:", fontWeight = FontWeight.Bold, fontSize = 11.sp, color = MaterialTheme.colorScheme.primary)
+
+                OutlinedTextField(
+                    value = explanationText,
+                    onValueChange = { explanationText = it },
+                    placeholder = { Text("Please type your full statement and explanation regarding the incident here...") },
+                    modifier = Modifier.fillMaxWidth().height(140.dp)
+                )
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = {
+                    val updated = report.copy(
+                        explanation = explanationText.trim(),
+                        status = com.example.cod.model.ReportStatus.PENDING
+                    )
+                    viewModel.updateIncidentReport(updated)
+                    onDismiss()
+                },
+                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0288D1))
+            ) {
+                Text("Submit Explanation")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Cancel") }
+        }
+    )
 }
 
 
