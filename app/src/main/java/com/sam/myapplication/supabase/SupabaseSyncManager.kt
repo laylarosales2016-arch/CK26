@@ -94,6 +94,44 @@ class SupabaseSyncManager(
         }
     }
 
+    var codChannel: io.github.jan.supabase.realtime.RealtimeChannel? = null
+
+    fun subscribeToCODRealtime(scope: CoroutineScope) {
+        try {
+            codChannel?.let {
+                scope.launch { try { it.unsubscribe() } catch(e: Exception) {} }
+            }
+
+            Log.d("SupabaseSync", "Setting up COD reports realtime subscription")
+            val channel = client.realtime.channel("cod_reports_realtime_channel")
+            codChannel = channel
+
+            val flow = channel.postgresChangeFlow<PostgresAction>(schema = "public") {
+                table = "cod_incident_reports"
+            }
+
+            flow.onEach { action ->
+                try {
+                    Log.d("SupabaseSync", "Realtime COD report change detected: $action")
+                    downloadCODReports()
+                } catch (e: Exception) {
+                    Log.e("SupabaseSync", "Error handling realtime COD report: ${e.message}")
+                }
+            }.launchIn(scope)
+
+            scope.launch {
+                try {
+                    channel.subscribe()
+                    Log.d("SupabaseSync", "Subscribed to COD reports realtime successfully")
+                } catch (e: Exception) {
+                    Log.e("SupabaseSync", "COD realtime subscription error: ${e.message}")
+                }
+            }
+        } catch (e: Exception) {
+            Log.e("SupabaseSync", "Failed to setup COD realtime: ${e.message}")
+        }
+    }
+
     suspend fun sendChatMessage(message: ChatMessage) {
         try {
             // Remove 'id' if it's a dummy value (0) to let Supabase generate it

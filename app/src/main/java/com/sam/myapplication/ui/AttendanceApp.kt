@@ -12287,56 +12287,130 @@ fun CreateOrEditIRDialog(
     val context = LocalContext.current
     val todayStr = remember { java.time.LocalDate.now().toString() }
 
-    var title by remember { mutableStateOf(existingReport?.title ?: "Tardiness Notice") }
-    var ruleDesc by remember { mutableStateOf(existingReport?.ruleDescription ?: "Tardiness / Offense") }
+    var isLateType by remember {
+        mutableStateOf(existingReport == null || existingReport.incidentSource.lowercase().contains("late") || existingReport.title.lowercase().contains("tardiness"))
+    }
+
+    var title by remember { mutableStateOf(existingReport?.title ?: if (isLateType) "Tardiness Notice" else "") }
+    var ruleDesc by remember { mutableStateOf(existingReport?.ruleDescription ?: if (isLateType) "Tardiness / Offense" else "") }
     var incDate by remember { mutableStateOf(existingReport?.incidentDate ?: todayStr) }
-    var shiftTime by remember { mutableStateOf(existingReport?.incidentTime ?: "08:00 AM - 05:00 PM") }
+    var incidentTime by remember { mutableStateOf(existingReport?.incidentTime ?: if (isLateType) "08:00 AM - 05:00 PM" else "02:30 PM") }
     var details by remember { mutableStateOf(existingReport?.details ?: "") }
 
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(if (existingReport == null) "Issue IR Form" else "Edit IR Form", fontWeight = FontWeight.Bold, fontSize = 15.sp) },
         text = {
-            Column(modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(
+                modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
                 Text("Member: ${employee.firstName ?: ""} ${employee.lastName ?: ""} • Chowking SM Clark", fontSize = 11.sp, color = Color.Gray)
 
-                OutlinedTextField(
-                    value = title,
-                    onValueChange = { title = it },
-                    label = { Text("Title / Offense Notice") },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true
-                )
+                // Type Selection Chips (1. Late vs 2. Other)
+                if (existingReport == null) {
+                    Text("Select IR Form Type:", fontWeight = FontWeight.Bold, fontSize = 11.5.sp)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        FilterChip(
+                            selected = isLateType,
+                            onClick = {
+                                isLateType = true
+                                if (title.isBlank() || title == "Tardiness Notice") title = "Tardiness Notice"
+                                if (ruleDesc.isBlank()) ruleDesc = "Tardiness / Offense"
+                                if (incidentTime.isBlank() || incidentTime == "02:30 PM") incidentTime = "08:00 AM - 05:00 PM"
+                            },
+                            label = { Text("1. Late IR Form", fontSize = 11.sp) },
+                            leadingIcon = { Icon(Icons.Default.Info, null, modifier = Modifier.size(12.dp)) },
+                            modifier = Modifier.weight(1f)
+                        )
 
-                OutlinedTextField(
-                    value = ruleDesc,
-                    onValueChange = { ruleDesc = it },
-                    label = { Text("Rule Violation Description") },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true
-                )
+                        FilterChip(
+                            selected = !isLateType,
+                            onClick = {
+                                isLateType = false
+                                if (title == "Tardiness Notice") title = ""
+                                ruleDesc = "" // Blank for Other
+                                if (incidentTime == "08:00 AM - 05:00 PM") incidentTime = "02:30 PM"
+                            },
+                            label = { Text("2. Other (Custom)", fontSize = 11.sp) },
+                            leadingIcon = { Icon(Icons.Default.Edit, null, modifier = Modifier.size(12.dp)) },
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                    Spacer(Modifier.height(4.dp))
+                }
 
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (isLateType) {
+                    // TYPE 1: LATE TEMPLATE
                     OutlinedTextField(
-                        value = incDate,
-                        onValueChange = { incDate = it },
-                        label = { Text("Incident Date") },
-                        modifier = Modifier.weight(1f),
+                        value = title,
+                        onValueChange = { title = it },
+                        label = { Text("Title") },
+                        modifier = Modifier.fillMaxWidth(),
                         singleLine = true
                     )
+
                     OutlinedTextField(
-                        value = shiftTime,
-                        onValueChange = { shiftTime = it },
-                        label = { Text("Scheduled Shift Time") },
-                        modifier = Modifier.weight(1f),
+                        value = ruleDesc,
+                        onValueChange = { ruleDesc = it },
+                        label = { Text("Rule Violation Description") },
+                        modifier = Modifier.fillMaxWidth(),
                         singleLine = true
                     )
+
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(
+                            value = incDate,
+                            onValueChange = { incDate = it },
+                            label = { Text("Incident Date") },
+                            modifier = Modifier.weight(1f),
+                            singleLine = true
+                        )
+                        OutlinedTextField(
+                            value = incidentTime,
+                            onValueChange = { incidentTime = it },
+                            label = { Text("Scheduled Shift Time") },
+                            modifier = Modifier.weight(1f),
+                            singleLine = true
+                        )
+                    }
+                } else {
+                    // TYPE 2: OTHER / BLANK CUSTOM TEMPLATE
+                    OutlinedTextField(
+                        value = title,
+                        onValueChange = { title = it },
+                        label = { Text("Title (Admin Custom Title)") },
+                        placeholder = { Text("Type title for this incident...") },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true
+                    )
+
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(
+                            value = incDate,
+                            onValueChange = { incDate = it },
+                            label = { Text("Date of Offense Made") },
+                            modifier = Modifier.weight(1f),
+                            singleLine = true
+                        )
+                        OutlinedTextField(
+                            value = incidentTime,
+                            onValueChange = { incidentTime = it },
+                            label = { Text("Time Incident Happened") },
+                            placeholder = { Text("e.g. 02:30 PM") },
+                            modifier = Modifier.weight(1f),
+                            singleLine = true
+                        )
+                    }
                 }
 
                 OutlinedTextField(
                     value = details,
                     onValueChange = { details = it },
-                    label = { Text("Incident Details / Remarks") },
+                    label = { Text("Incident Details / What Happened?") },
                     modifier = Modifier.fillMaxWidth().height(90.dp)
                 )
             }
@@ -12348,17 +12422,20 @@ fun CreateOrEditIRDialog(
                     val empName = "${employee.firstName ?: ""} ${employee.lastName ?: ""}".trim()
                     val irId = existingReport?.id ?: "IR-$empNo-${System.currentTimeMillis() % 1000000}"
 
+                    val finalTitle = title.ifBlank { if (isLateType) "Tardiness Notice" else "Incident Report" }
+                    val finalRule = if (isLateType) ruleDesc.ifBlank { "Tardiness / Offense" } else "" // Blank for Other
+
                     val newReport = com.example.cod.model.IncidentReport(
                         id = irId,
-                        title = title.ifBlank { "Tardiness Notice" },
+                        title = finalTitle,
                         offenderName = empName,
                         offenderNames = listOf(empName),
                         department = "Chowking SM Clark",
                         date = incDate,
                         incidentDate = incDate,
-                        incidentTime = shiftTime.ifBlank { "08:00 AM - 05:00 PM" },
-                        incidentSource = existingReport?.incidentSource ?: "Late",
-                        ruleDescription = ruleDesc.ifBlank { title },
+                        incidentTime = incidentTime.ifBlank { if (isLateType) "08:00 AM - 05:00 PM" else "12:00 PM" },
+                        incidentSource = if (isLateType) "Late" else "Other",
+                        ruleDescription = finalRule,
                         details = details,
                         place = "Chowking SM Clark",
                         witnessedBy = "",

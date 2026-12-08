@@ -97,8 +97,9 @@ class AttendanceViewModel(
             }
         }
 
-        // Subscribe to chat when logged in
+        // Subscribe to chat and COD Realtime when logged in
         viewModelScope.launch {
+            supabaseSync.subscribeToCODRealtime(viewModelScope)
             loggedInEmployee.collect { emp ->
                 if (emp != null) {
                     supabaseSync.subscribeToChatRealtime(viewModelScope, emp.employeeNo ?: emp.id)
@@ -1130,6 +1131,9 @@ class AttendanceViewModel(
             val emp = repository.getEmployeeById(employeeId)
             val empNo = emp?.employeeNo ?: employeeId
             
+            // Auto-remove Late IR form if one was created for this date
+            emp?.let { removeAutomaticIRForDate(it, date) }
+
             // Delete from server first
             supabaseSync.deleteDTRRemote(empNo, date)
             
@@ -1145,9 +1149,28 @@ class AttendanceViewModel(
     fun saveDTRRecord(employeeId: String, dates: List<String>, timeIn: String?, timeOut: String?, note: String?, hasOT: Boolean, otApproved: String?) {
         viewModelScope.launch {
             _syncStatus.value = "Saving DTR..."
+            val emp = repository.getEmployeeById(employeeId)
+
             dates.forEach { date ->
                 val record = DailyTimeRecord(employeeId = employeeId, date = date, timeIn = timeIn, timeOut = timeOut, note = note, hasOvertime = hasOT, overtimeApprovedBy = otApproved)
                 repository.insertDTR(record)
+
+                // Check lateness tag/note
+                if (emp != null) {
+                    val fullNote = "${note ?: ""} ${timeIn ?: ""}".lowercase()
+                    val matchMins = Regex("""\((\d+)\s*mins?\)""", RegexOption.IGNORE_CASE).find(fullNote)
+                        ?: Regex("""(\d+)\s*min""", RegexOption.IGNORE_CASE).find(fullNote)
+                    val minsLate = matchMins?.groupValues?.get(1)?.toIntOrNull()
+                        ?: if (fullNote.contains("5 min") || fullNote.contains("5+ min") || fullNote.contains("late")) 5 else 0
+
+                    if (minsLate >= 5) {
+                        val shift = if (!timeIn.isNullOrBlank() && !timeOut.isNullOrBlank()) "$timeIn - $timeOut" else "08:00 AM - 05:00 PM"
+                        triggerAutomaticIRForLateness(emp, minsLate, date, shift)
+                    } else {
+                        // Late tag removed or < 5 mins -> Auto-delete Late IR form for date
+                        removeAutomaticIRForDate(emp, date)
+                    }
+                }
             }
             logActivity("Save DTR", "Emp: $employeeId, Dates: ${dates.joinToString()}, Time: $timeIn-$timeOut")
             uploadEmployeeData(employeeId) {
@@ -2525,6 +2548,19 @@ class AttendanceViewModel(
             timestamp = System.currentTimeMillis()
         )
         saveIncidentReport(newReport)
+    }
+
+    fun removeAutomaticIRForDate(employee: Employee, dateStr: String) {
+        val empNo = employee.employeeNo ?: employee.id
+        val irId = "IR-$empNo-${dateStr.replace("-", "")}"
+        val fn = employee.firstName ?: ""
+        val existing = com.example.cod.data.CODRepository.reportsFlow.value.find { report ->
+            report.id == irId || (report.incidentDate == dateStr && fn.isNotBlank() && report.offenderName.contains(fn, ignoreCase = true) && report.incidentSource.lowercase().contains("late"))
+        }
+        if (existing != null) {
+            deleteIncidentReport(existing.id)
+            Log.d("AttendanceViewModel", "Auto-removed Late IR for $dateStr: ${existing.id}")
+        }
     }
 
     class Factory(

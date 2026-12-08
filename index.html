@@ -2692,32 +2692,169 @@
                currentVaultEmp.employee_no === 'nocturnal';
     }
 
-    async function createManualIRFormForEmp() {
+    function createManualIRFormForEmp() {
+        openCreateIRModalForEmp();
+    }
+
+    function openCreateIRModalForEmp() {
         if (!currentVaultEmp) return alert("Please select or login to an employee profile first.");
         if (!isUserAdmin()) return alert("Access Denied: Only Store Administrators, Managers, and MODs can issue Incident Reports.");
 
+        let modal = document.getElementById('ir-create-modal');
+        if (!modal) {
+            modal = document.createElement('div');
+            modal.id = 'ir-create-modal';
+            modal.className = 'fixed inset-0 bg-space-950/80 backdrop-blur-md z-50 flex items-center justify-center p-4 overflow-y-auto';
+            document.body.appendChild(modal);
+        }
+
+        renderCreateIRModalStep(1);
+    }
+
+    function renderCreateIRModalStep(step, chosenType) {
+        const modal = document.getElementById('ir-create-modal');
+        if (!modal) return;
+        const emp = currentVaultEmp;
+        const empName = `${emp.first_name || ''} ${emp.last_name || ''}`.trim();
+        const todayStr = new Date().toISOString().split('T')[0];
+
+        if (step === 1) {
+            modal.innerHTML = `
+            <div class="glass-card w-full max-w-md p-6 rounded-3xl border border-white/10 shadow-2xl relative space-y-4 my-8">
+                <button onclick="document.getElementById('ir-create-modal').remove()" class="absolute top-4 right-4 text-space-400 hover:text-white transition-colors text-lg"><i class="fa-solid fa-xmark"></i></button>
+
+                <div class="border-b border-white/10 pb-3">
+                    <h3 class="text-sm font-black text-rose-400 uppercase tracking-wider">Issue New Incident Report (IR)</h3>
+                    <p class="text-[10px] text-slate-300 font-semibold mt-0.5">Member: ${empName} • Chowking SM Clark</p>
+                </div>
+
+                <p class="text-xs font-bold text-white mb-2">Step 1: Select IR Form Type</p>
+
+                <div class="space-y-3">
+                    <button onclick="renderCreateIRModalStep(2, 'late')" class="w-full text-left bg-space-950/80 border border-white/10 hover:border-amber-500/50 p-4 rounded-2xl transition-all group">
+                        <div class="flex items-center gap-3">
+                            <div class="w-10 h-10 rounded-xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-amber-400 group-hover:scale-110 transition-transform"><i class="fa-solid fa-clock text-lg"></i></div>
+                            <div>
+                                <h4 class="text-xs font-black text-white group-hover:text-amber-300 transition-colors">1. Late IR Form (Tardiness Template)</h4>
+                                <p class="text-[10px] text-slate-400">Uses scheduled shift time & tardiness notice guidelines.</p>
+                            </div>
+                        </div>
+                    </button>
+
+                    <button onclick="renderCreateIRModalStep(2, 'other')" class="w-full text-left bg-space-950/80 border border-white/10 hover:border-cyan-500/50 p-4 rounded-2xl transition-all group">
+                        <div class="flex items-center gap-3">
+                            <div class="w-10 h-10 rounded-xl bg-cyan-500/10 border border-cyan-500/20 flex items-center justify-center text-cyan-400 group-hover:scale-110 transition-transform"><i class="fa-solid fa-pen-to-square text-lg"></i></div>
+                            <div>
+                                <h4 class="text-xs font-black text-white group-hover:text-cyan-300 transition-colors">2. Other (Custom Blank IR Form)</h4>
+                                <p class="text-[10px] text-slate-400">Blank form to define custom title, date, & incident time.</p>
+                            </div>
+                        </div>
+                    </button>
+                </div>
+            </div>`;
+        } else if (step === 2) {
+            const isLate = chosenType === 'late';
+            const defaultTitle = isLate ? 'Tardiness Notice' : '';
+            const defaultRule = isLate ? 'Tardiness / Offense' : '';
+            const defaultTime = isLate ? '08:00 AM - 05:00 PM' : '02:30 PM';
+
+            modal.innerHTML = `
+            <div class="glass-card w-full max-w-lg p-6 rounded-3xl border border-white/10 shadow-2xl relative space-y-4 my-8">
+                <button onclick="document.getElementById('ir-create-modal').remove()" class="absolute top-4 right-4 text-space-400 hover:text-white transition-colors text-lg"><i class="fa-solid fa-xmark"></i></button>
+
+                <div class="flex items-center justify-between border-b border-white/10 pb-3 pr-8">
+                    <div>
+                        <h3 class="text-sm font-black text-rose-400 uppercase tracking-wider">${isLate ? '1. Late IR Form' : '2. Custom IR Form (Other)'}</h3>
+                        <p class="text-[10px] text-slate-300 font-semibold">Member: ${empName} • Chowking SM Clark</p>
+                    </div>
+                    <!-- BACK BUTTON -->
+                    <button onclick="renderCreateIRModalStep(1)" class="bg-space-950 border border-white/20 text-slate-300 hover:text-white text-xs font-bold px-3 py-1.5 rounded-xl transition-all flex items-center gap-1">
+                        <i class="fa-solid fa-arrow-left text-[10px]"></i>
+                        <span>Back</span>
+                    </button>
+                </div>
+
+                <div class="space-y-3 text-xs">
+                    <div>
+                        <label class="text-[10px] font-bold text-cyan-400 uppercase tracking-wider block mb-1">Title ${isLate ? '' : '(Custom Admin Title)'}</label>
+                        <input type="text" id="ir-input-title" value="${defaultTitle}" placeholder="${isLate ? 'Tardiness Notice' : 'Type title for this incident...'}" class="w-full bg-space-950 border border-white/10 text-white rounded-xl p-3 text-xs font-semibold outline-none focus:ring-1 focus:ring-cyan-500">
+                    </div>
+
+                    ${isLate ? `
+                    <div>
+                        <label class="text-[10px] font-bold text-cyan-400 uppercase tracking-wider block mb-1">Rule Violation Description</label>
+                        <input type="text" id="ir-input-rule" value="${defaultRule}" class="w-full bg-space-950 border border-white/10 text-white rounded-xl p-3 text-xs font-semibold outline-none focus:ring-1 focus:ring-cyan-500">
+                    </div>
+                    ` : ''}
+
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="text-[10px] font-bold text-cyan-400 uppercase tracking-wider block mb-1">${isLate ? 'Incident Date' : 'Date of Offense Made'}</label>
+                            <input type="date" id="ir-input-date" value="${todayStr}" class="w-full bg-space-950 border border-white/10 text-white rounded-xl p-3 text-xs font-semibold outline-none focus:ring-1 focus:ring-cyan-500">
+                        </div>
+                        <div>
+                            <label class="text-[10px] font-bold text-cyan-400 uppercase tracking-wider block mb-1">${isLate ? 'Scheduled Shift Time' : 'Time Incident Happened'}</label>
+                            <input type="text" id="ir-input-time" value="${defaultTime}" placeholder="${isLate ? '08:00 AM - 05:00 PM' : 'e.g. 02:30 PM'}" class="w-full bg-space-950 border border-white/10 text-white rounded-xl p-3 text-xs font-semibold outline-none focus:ring-1 focus:ring-cyan-500">
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="text-[10px] font-bold text-cyan-400 uppercase tracking-wider block mb-1">Incident Details / What Happened?</label>
+                        <textarea id="ir-input-details" placeholder="Describe the incident details..." class="w-full bg-space-950 border border-white/10 text-white rounded-xl p-3 text-xs font-medium outline-none focus:ring-1 focus:ring-cyan-500 h-24"></textarea>
+                    </div>
+                </div>
+
+                <div class="pt-3 border-t border-white/10 flex items-center justify-between gap-3">
+                    <button onclick="renderCreateIRModalStep(1)" class="bg-space-950 border border-white/20 text-slate-300 hover:text-white text-xs font-bold px-4 py-2 rounded-xl transition-all flex items-center gap-1.5">
+                        <i class="fa-solid fa-arrow-left text-[10px]"></i>
+                        <span>Back to Step 1</span>
+                    </button>
+                    <button onclick="submitNewIRFormFromModal('${chosenType}')" id="btn-create-ir-submit" class="bg-rose-500 hover:bg-rose-400 text-white font-black text-xs uppercase tracking-wider px-6 py-2.5 rounded-xl transition-all shadow-lg active:scale-95">
+                        Save & Send to Profile
+                    </button>
+                </div>
+            </div>`;
+        }
+    }
+
+    async function submitNewIRFormFromModal(type) {
+        if (!currentVaultEmp) return;
         const emp = currentVaultEmp;
         const empNo = String(emp.employee_no || emp.id || '').trim();
         const empName = `${emp.first_name || ''} ${emp.last_name || ''}`.trim();
-        const todayStr = new Date().toISOString().split('T')[0];
-        const timeStr = new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
+
+        const titleEl = document.getElementById('ir-input-title');
+        const ruleEl = document.getElementById('ir-input-rule');
+        const dateEl = document.getElementById('ir-input-date');
+        const timeEl = document.getElementById('ir-input-time');
+        const detailsEl = document.getElementById('ir-input-details');
+
+        const title = titleEl ? titleEl.value.trim() : '';
+        const ruleDesc = ruleEl ? ruleEl.value.trim() : '';
+        const incDate = dateEl ? dateEl.value.trim() : new Date().toISOString().split('T')[0];
+        const incTime = timeEl ? timeEl.value.trim() : (type === 'late' ? '08:05 AM' : '02:30 PM');
+        const details = detailsEl ? detailsEl.value.trim() : '';
+
+        if (!title && type !== 'late') {
+            return alert("Please enter a Title for this incident report.");
+        }
+
+        const btn = document.getElementById('btn-create-ir-submit');
+        if (btn) { btn.innerText = "Saving..."; btn.disabled = true; }
+
         const irId = `IR-${empNo}-${Date.now().toString().slice(-6)}`;
-
-        const reason = prompt("Enter Incident / Lateness Details (e.g. Late by 5 minutes):", "Tardiness: Late by 5 minutes");
-        if (reason === null) return;
-
         const payload = {
             id: irId,
-            title: reason || 'Tardiness Notice: Late arrival',
+            title: title || (type === 'late' ? 'Tardiness Notice' : 'Incident Report'),
             offender_name: empName,
             employee_id: empNo,
             department: 'Chowking SM Clark',
-            date: todayStr,
-            incident_date: todayStr,
-            incident_time: timeStr,
-            incident_source: 'Late',
-            rule_description: reason || 'Tardiness: Late by 5 minutes',
-            details: `Member employee incident notice for ${empName} on ${todayStr}.`,
+            date: incDate,
+            incident_date: incDate,
+            incident_time: incTime,
+            incident_source: type === 'late' ? 'Late' : 'Other',
+            rule_description: ruleDesc,
+            details: details,
             place: 'Chowking SM Clark',
             witnessed_by: '',
             explanation: '',
@@ -2738,118 +2875,25 @@
             if (error) throw error;
 
             alert("✅ Incident Report (IR) Form created successfully!");
+            if (document.getElementById('ir-create-modal')) document.getElementById('ir-create-modal').remove();
             checkPendingIRsForVault(emp);
             openIRFormModal(irId);
         } catch (err) {
             alert("Failed to create IR Form: " + err.message);
+            if (btn) { btn.innerText = "Save & Send to Profile"; btn.disabled = false; }
         }
     }
 
-     async function checkPendingIRsForVault(emp) {
+    async function checkPendingIRsForVault(emp) {
         var irBtn = document.getElementById('v-ir-notice-btn');
         var irBadge = document.getElementById('v-ir-badge');
         var irBannerContainer = document.getElementById('v-pending-ir-banner');
 
         const empNoClean = String(emp.employee_no || emp.id || '').trim();
         const empIdClean = String(emp.id || emp.employee_no || '').trim();
-        const empName = `${emp.first_name || ''} ${emp.last_name || ''}`.trim();
         const empFirstName = String(emp.first_name || '').trim();
-        const todayStr = new Date().toISOString().split('T')[0];
 
-        // Helper to parse lateness minutes (returns number of minutes late)
-        function getLateMins(entryStr) {
-            const text = String(entryStr || '').toLowerCase();
-            const match = text.match(/\((\d+)\s*mins?\)/i) || text.match(/(\d+)\s*min/i);
-            if (match) return parseInt(match[1]) || 0;
-            if (text.includes('5 min') || text.includes('5+ min') || text.includes('late')) return 5;
-            return 0;
-        }
-
-        // 1. Auto-detect TODAY'S lateness (STRICTLY TODAY & 5+ MINUTES LATE ONLY)
-        try {
-            const { data: attRecs } = await sb.from('attendance_records').select('*').or(`employee_id.eq.${empNoClean},employee_id.eq.${empIdClean}`).eq('date', todayStr);
-            const { data: dtrRecs } = await sb.from('daily_time_records').select('*').or(`employee_id.eq.${empNoClean},employee_id.eq.${empIdClean}`).eq('date', todayStr);
-            const { data: daRecs } = await sb.from('da_records').select('*').or(`employee_id.eq.${empNoClean},employee_id.eq.${empIdClean}`).eq('date_report', todayStr);
-            const { data: schedRecs1 } = await sb.from('employee_schedules').select('*').or(`employee_id.eq.${empNoClean},employee_id.eq.${empIdClean}`).eq('date', todayStr);
-            const { data: schedRecs2 } = await sb.from('schedules').select('*').or(`employee_id.eq.${empNoClean},employee_id.eq.${empIdClean}`).eq('date', todayStr);
-            const schedRecs = [...(schedRecs1 || []), ...(schedRecs2 || [])];
-
-            const allLateEntries = [];
-
-            (attRecs || []).forEach(r => {
-                const str = `${r.status || ''} ${r.note || ''}`;
-                const mins = getLateMins(str);
-                if (mins >= 5) {
-                    allLateEntries.push({ date: r.date, time: r.time_in || '08:05 AM', note: r.note || `${mins} Mins Late`, mins: mins });
-                }
-            });
-
-            (dtrRecs || []).forEach(r => {
-                const str = `${r.note || ''}`;
-                const mins = getLateMins(str);
-                if (mins >= 5 && !allLateEntries.some(x => x.date === r.date)) {
-                    allLateEntries.push({ date: r.date, time: r.time_in || '08:05 AM', note: r.note || `${mins} Mins Late`, mins: mins });
-                }
-            });
-
-            (daRecs || []).forEach(r => {
-                const str = `${r.da_type || ''} ${r.verdict || ''}`;
-                const mins = getLateMins(str);
-                if (mins >= 5 && !allLateEntries.some(x => x.date === todayStr)) {
-                    allLateEntries.push({ date: todayStr, time: '08:05 AM', note: r.verdict || r.da_type || 'Tardiness Offense', mins: mins });
-                }
-            });
-
-            (schedRecs || []).forEach(s => {
-                const str = `${s.schedule_text || s.scheduleText || ''} ${s.tag || ''} ${s.superscript || ''} ${s.note || ''}`;
-                const mins = getLateMins(str);
-                if (mins >= 5 && !allLateEntries.some(x => x.date === s.date)) {
-                    allLateEntries.push({ date: s.date, time: '08:05 AM', note: `${s.superscript || s.tag || 'Late Tag'} (${s.schedule_text || s.scheduleText || 'Shift'})`, mins: mins });
-                }
-            });
-
-            // For each today's 5+ min late entry, auto-insert IR in cod_incident_reports if not created yet
-            for (const entry of allLateEntries) {
-                if (entry.date !== todayStr || entry.mins < 5) continue; // STRICTLY TODAY & 5+ MINS ONLY
-
-                const irId = `IR-${empNoClean}-${entry.date.replace(/-/g, '')}`;
-                const { data: existingIR } = await sb.from('cod_incident_reports').select('id').eq('id', irId).maybeSingle();
-                if (!existingIR) {
-                    const lateText = `${entry.mins} minutes`;
-                    const autoPayload = {
-                        id: irId,
-                        title: `Tardiness Notice: Late by ${lateText}`,
-                        offender_name: empName,
-                        employee_id: empNoClean,
-                        department: 'Chowking SM Clark',
-                        date: entry.date,
-                        incident_date: entry.date,
-                        incident_time: entry.time,
-                        incident_source: 'Late',
-                        rule_description: `Tardiness - Arrived ${lateText} late on ${entry.date} (${entry.time})`,
-                        details: `Member employee arrived ${lateText} late on ${entry.date} (${entry.note}).`,
-                        place: 'Chowking SM Clark',
-                        witnessed_by: '',
-                        explanation: '',
-                        status: 'PENDING_EXPLANATION',
-                        timestamp: Date.now()
-                    };
-
-                    let { error: insertErr } = await sb.from('cod_incident_reports').insert(autoPayload);
-                    if (insertErr && insertErr.message && insertErr.message.includes('employee_id')) {
-                        delete autoPayload.employee_id;
-                        delete autoPayload.place;
-                        delete autoPayload.witnessed_by;
-                        delete autoPayload.explanation;
-                        await sb.from('cod_incident_reports').insert(autoPayload);
-                    }
-                }
-            }
-        } catch (e) {
-            console.error("Error auto-generating IR for lateness:", e);
-        }
-
-        // 2. Fetch pending IRs ONLY for TODAY'S DATE (or explicitly issued for current date)
+        // Query pending and completed IRs for this employee directly from Supabase
         let pendingExplanations = [];
         let allUserIRs = [];
         try {
@@ -2860,11 +2904,7 @@
 
             if (userIRs && userIRs.length > 0) {
                 allUserIRs = userIRs;
-                pendingExplanations = userIRs.filter(r => {
-                    const isPending = r.status === 'PENDING_EXPLANATION' || (!r.explanation && r.status !== 'RESOLVED' && r.status !== 'DISMISSED');
-                    const isToday = (r.incident_date === todayStr || r.date === todayStr);
-                    return isPending && isToday;
-                });
+                pendingExplanations = userIRs.filter(r => r.status === 'PENDING_EXPLANATION' || (!r.explanation && r.status !== 'RESOLVED' && r.status !== 'DISMISSED'));
                 window.currentPendingIRs = pendingExplanations;
                 window.userAllIRs = userIRs;
             }
