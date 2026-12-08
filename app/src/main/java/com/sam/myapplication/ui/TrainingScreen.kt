@@ -22,6 +22,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import com.sam.myapplication.data.*
 import com.sam.myapplication.util.TrainingPdfPrinter
 import java.time.LocalDate
@@ -29,7 +31,7 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.ZoneOffset
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun TrainingCertificationDialog(
     employee: Employee,
@@ -108,10 +110,25 @@ fun TrainingCertificationDialog(
         }
     }
 
-    AlertDialog(
+    Dialog(
         onDismissRequest = onDismiss,
-        title = {
-            Column(modifier = Modifier.fillMaxWidth()) {
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth(0.96f)
+                .fillMaxHeight(0.92f)
+                .padding(2.dp),
+            shape = RoundedCornerShape(16.dp),
+            color = MaterialTheme.colorScheme.surface,
+            tonalElevation = 8.dp
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(12.dp)
+            ) {
+                // Header Title Bar
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -120,18 +137,27 @@ fun TrainingCertificationDialog(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Default.School, contentDescription = null, tint = Color(0xFFCC0000), modifier = Modifier.size(24.dp))
                         Spacer(Modifier.width(8.dp))
-                        Text("Crew Training & Certification (TKS)", fontWeight = FontWeight.Black, fontSize = 16.sp, color = Color(0xFFCC0000))
+                        Text(
+                            "Crew Training & Certification (TKS)",
+                            fontWeight = FontWeight.Black,
+                            fontSize = 15.sp,
+                            color = Color(0xFFCC0000)
+                        )
                     }
-                    IconButton(onClick = onDismiss) { Icon(Icons.Default.Close, null) }
+                    IconButton(onClick = onDismiss, modifier = Modifier.size(28.dp)) {
+                        Icon(Icons.Default.Close, contentDescription = "Close")
+                    }
                 }
-                Spacer(Modifier.height(4.dp))
+
+                Spacer(Modifier.height(6.dp))
+
                 // Trainee Header Info Box
                 Card(
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)),
-                    shape = RoundedCornerShape(8.dp),
+                    shape = RoundedCornerShape(10.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Column(modifier = Modifier.padding(8.dp)) {
+                    Column(modifier = Modifier.padding(10.dp)) {
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                             Text("Trainee: ${employee.firstName ?: ""} ${employee.lastName ?: ""}", fontWeight = FontWeight.Bold, fontSize = 12.sp)
                             Text("ID: #${employee.employeeNo ?: employee.id}", fontWeight = FontWeight.Bold, fontSize = 12.sp, color = MaterialTheme.colorScheme.primary)
@@ -141,33 +167,57 @@ fun TrainingCertificationDialog(
                             Text("Position: ${employee.position ?: "Cashier"}", fontSize = 10.5.sp)
                             Text("Hired: ${employee.dateHired ?: "N/A"}", fontSize = 10.5.sp)
                         }
-                        Spacer(Modifier.height(4.dp))
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Text("Period:", fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                            AssistChip(
+                        Spacer(Modifier.height(6.dp))
+
+                        // Period Start & End Date Pickers
+                        FlowRow(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text("Period:", fontSize = 10.5.sp, fontWeight = FontWeight.Bold)
+
+                            Surface(
                                 onClick = { activeDatePickerTarget = "start" },
-                                label = { Text("Start: $startDate", fontSize = 9.5.sp, fontWeight = FontWeight.Bold) },
-                                leadingIcon = { Icon(Icons.Default.CalendarToday, null, modifier = Modifier.size(12.dp)) },
-                                modifier = Modifier.height(26.dp)
-                            )
-                            AssistChip(
+                                shape = RoundedCornerShape(6.dp),
+                                color = MaterialTheme.colorScheme.primaryContainer,
+                                modifier = Modifier.height(28.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Icon(Icons.Default.CalendarToday, null, modifier = Modifier.size(12.dp), tint = MaterialTheme.colorScheme.onPrimaryContainer)
+                                    Spacer(Modifier.width(4.dp))
+                                    Text("Start: $startDate", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                                }
+                            }
+
+                            Surface(
                                 onClick = { activeDatePickerTarget = "end" },
-                                label = { Text("End: $endDate", fontSize = 9.5.sp, fontWeight = FontWeight.Bold) },
-                                leadingIcon = { Icon(Icons.Default.CalendarToday, null, modifier = Modifier.size(12.dp)) },
-                                modifier = Modifier.height(26.dp)
-                            )
+                                shape = RoundedCornerShape(6.dp),
+                                color = MaterialTheme.colorScheme.primaryContainer,
+                                modifier = Modifier.height(28.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Icon(Icons.Default.CalendarToday, null, modifier = Modifier.size(12.dp), tint = MaterialTheme.colorScheme.onPrimaryContainer)
+                                    Spacer(Modifier.width(4.dp))
+                                    Text("End: $endDate", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                                }
+                            }
                         }
                     }
                 }
-            }
-        },
-        text = {
-            Column(modifier = Modifier.fillMaxWidth().heightIn(max = 500.dp)) {
+
+                Spacer(Modifier.height(8.dp))
+
                 // Module Tabs
                 ScrollableTabRow(
                     selectedTabIndex = selectedModuleIndex,
                     edgePadding = 0.dp,
-                    modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)
+                    modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp)
                 ) {
                     stationModules.forEachIndexed { idx, mod ->
                         val isDone = trainingRecords.any { it.moduleName == mod.title && (it.percentageTake1 >= mod.passingThresholdPercent || it.percentageTake2 >= mod.passingThresholdPercent) }
@@ -187,8 +237,13 @@ fun TrainingCertificationDialog(
                     }
                 }
 
-                // Main Evaluation Sheet
-                Column(modifier = Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState())) {
+                // Main Evaluation Sheet (Scrollable)
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f)
+                        .verticalScroll(rememberScrollState())
+                ) {
                     // Trainer Details Selection Input
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Box(modifier = Modifier.weight(1.2f)) {
@@ -254,9 +309,13 @@ fun TrainingCertificationDialog(
                     Spacer(Modifier.height(8.dp))
 
                     // Live Score Bar & Section Date Selector
+                    val cardBgColor = if (isCertified) Color(0xFFDCFCE7) else Color(0xFFFFF3E0)
+                    val primaryTextColor = if (isCertified) Color(0xFF064E3B) else Color(0xFF7C2D12)
+                    val secondaryTextColor = if (isCertified) Color(0xFF047857) else Color(0xFF9A3412)
+
                     Card(
-                        colors = CardDefaults.cardColors(containerColor = if (isCertified) Color(0xFFDCFCE7) else Color(0xFFFFF3E0)),
-                        shape = RoundedCornerShape(8.dp),
+                        colors = CardDefaults.cardColors(containerColor = cardBgColor),
+                        shape = RoundedCornerShape(10.dp),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(modifier = Modifier.padding(10.dp).fillMaxWidth()) {
@@ -265,14 +324,19 @@ fun TrainingCertificationDialog(
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Column {
-                                    Text("Module: ${currentModule.title}", fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                                    Text("Passing Requirement: ${currentModule.passingThresholdPercent}%", fontSize = 10.sp, color = Color.Gray)
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text("Module: ${currentModule.title}", fontWeight = FontWeight.Bold, fontSize = 11.5.sp, color = primaryTextColor)
+                                    Text("Passing Requirement: ${currentModule.passingThresholdPercent}%", fontSize = 10.sp, color = secondaryTextColor)
                                 }
                                 Column(horizontalAlignment = Alignment.End) {
                                     val currentPct = if (showTake2) percentage2 else percentage1
                                     val currentScore = if (showTake2) score2 else score1
-                                    Text("Score: $currentScore / $totalItems ($currentPct%)", fontWeight = FontWeight.Black, fontSize = 13.sp, color = if (currentPct >= currentModule.passingThresholdPercent) Color(0xFF15803D) else Color(0xFFB91C1C))
+                                    Text(
+                                        "Score: $currentScore / $totalItems ($currentPct%)",
+                                        fontWeight = FontWeight.Black,
+                                        fontSize = 13.sp,
+                                        color = if (currentPct >= currentModule.passingThresholdPercent) Color(0xFF047857) else Color(0xFFB91C1C)
+                                    )
                                     Surface(
                                         color = if (currentPct >= currentModule.passingThresholdPercent) Color(0xFF16A34A) else Color(0xFFDC2626),
                                         shape = RoundedCornerShape(4.dp)
@@ -291,25 +355,44 @@ fun TrainingCertificationDialog(
                             Spacer(Modifier.height(6.dp))
 
                             // Section Evaluation Date Pickers
-                            Row(
+                            FlowRow(
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                verticalAlignment = Alignment.CenterVertically
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                Text("Section Date:", fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                                AssistChip(
+                                Text("Section Date:", fontSize = 10.5.sp, fontWeight = FontWeight.Bold, color = primaryTextColor)
+
+                                Surface(
                                     onClick = { activeDatePickerTarget = "take1" },
-                                    label = { Text("1st Take Date: $dateTake1", fontSize = 9.5.sp, fontWeight = FontWeight.Bold) },
-                                    leadingIcon = { Icon(Icons.Default.Event, null, modifier = Modifier.size(12.dp), tint = MaterialTheme.colorScheme.primary) },
-                                    modifier = Modifier.height(26.dp)
-                                )
+                                    shape = RoundedCornerShape(6.dp),
+                                    color = if (isCertified) Color(0xFFA7F3D0) else Color(0xFFFFE0B2),
+                                    modifier = Modifier.height(28.dp)
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Icon(Icons.Default.Event, null, modifier = Modifier.size(12.dp), tint = primaryTextColor)
+                                        Spacer(Modifier.width(4.dp))
+                                        Text("1st Take Date: $dateTake1", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = primaryTextColor)
+                                    }
+                                }
+
                                 if (showTake2) {
-                                    AssistChip(
+                                    Surface(
                                         onClick = { activeDatePickerTarget = "take2" },
-                                        label = { Text("2nd Take Date: $dateTake2", fontSize = 9.5.sp, fontWeight = FontWeight.Bold) },
-                                        leadingIcon = { Icon(Icons.Default.Event, null, modifier = Modifier.size(12.dp), tint = MaterialTheme.colorScheme.tertiary) },
-                                        modifier = Modifier.height(26.dp)
-                                    )
+                                        shape = RoundedCornerShape(6.dp),
+                                        color = if (isCertified) Color(0xFFA7F3D0) else Color(0xFFFFE0B2),
+                                        modifier = Modifier.height(28.dp)
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Icon(Icons.Default.Event, null, modifier = Modifier.size(12.dp), tint = primaryTextColor)
+                                            Spacer(Modifier.width(4.dp))
+                                            Text("2nd Take Date: $dateTake2", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = primaryTextColor)
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -317,29 +400,46 @@ fun TrainingCertificationDialog(
 
                     Spacer(Modifier.height(8.dp))
 
-                    // Quick Selection Actions
-                    Row(
+                    // Quick Selection Actions & Clear / Reset Buttons
+                    FlowRow(
                         modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            AssistChip(
-                                onClick = { checkedItems1stTake = (0 until totalItems).toSet() },
-                                label = { Text("Check All (100%)", fontSize = 9.5.sp, fontWeight = FontWeight.Bold) },
-                                leadingIcon = { Icon(Icons.Default.DoneAll, null, modifier = Modifier.size(14.dp), tint = Color(0xFF16A34A)) },
-                                modifier = Modifier.height(28.dp)
-                            )
-                            AssistChip(
-                                onClick = { checkedItems1stTake = emptySet() },
-                                label = { Text("Clear All", fontSize = 9.5.sp) },
-                                modifier = Modifier.height(28.dp)
-                            )
-                        }
+                        AssistChip(
+                            onClick = { checkedItems1stTake = (0 until totalItems).toSet() },
+                            label = { Text("Check All (100%)", fontSize = 9.5.sp, fontWeight = FontWeight.Bold) },
+                            leadingIcon = { Icon(Icons.Default.DoneAll, null, modifier = Modifier.size(14.dp), tint = Color(0xFF16A34A)) },
+                            modifier = Modifier.height(28.dp)
+                        )
+                        AssistChip(
+                            onClick = { checkedItems1stTake = emptySet() },
+                            label = { Text("Clear 1st Take", fontSize = 9.5.sp) },
+                            leadingIcon = { Icon(Icons.Default.Clear, null, modifier = Modifier.size(14.dp)) },
+                            modifier = Modifier.height(28.dp)
+                        )
+
                         if (showTake2) {
                             AssistChip(
                                 onClick = { checkedItems2ndTake = (0 until totalItems).toSet() },
                                 label = { Text("Check All (2nd)", fontSize = 9.5.sp, fontWeight = FontWeight.Bold) },
+                                leadingIcon = { Icon(Icons.Default.DoneAll, null, modifier = Modifier.size(14.dp), tint = Color(0xFF0288D1)) },
+                                modifier = Modifier.height(28.dp)
+                            )
+                            AssistChip(
+                                onClick = { checkedItems2ndTake = emptySet() },
+                                label = { Text("Clear 2nd Take", fontSize = 9.5.sp) },
+                                leadingIcon = { Icon(Icons.Default.Clear, null, modifier = Modifier.size(14.dp)) },
+                                modifier = Modifier.height(28.dp)
+                            )
+                            AssistChip(
+                                onClick = {
+                                    checkedItems2ndTake = emptySet()
+                                    remarks2ndTake = ""
+                                    showTake2 = false
+                                },
+                                label = { Text("Reset/Disable 2nd Take", fontSize = 9.5.sp, color = Color(0xFFD32F2F)) },
+                                leadingIcon = { Icon(Icons.Default.Delete, null, modifier = Modifier.size(14.dp), tint = Color(0xFFD32F2F)) },
                                 modifier = Modifier.height(28.dp)
                             )
                         }
@@ -350,11 +450,11 @@ fun TrainingCertificationDialog(
                         modifier = Modifier.fillMaxWidth().background(Color(0xFFE2E8F0)).padding(vertical = 6.dp, horizontal = 8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("#", modifier = Modifier.width(24.dp), fontWeight = FontWeight.Bold, fontSize = 10.sp)
-                        Text("Task Description", modifier = Modifier.weight(1f), fontWeight = FontWeight.Bold, fontSize = 10.sp)
-                        Text("1st Take", modifier = Modifier.width(60.dp), fontWeight = FontWeight.Bold, fontSize = 10.sp, textAlign = TextAlign.Center)
+                        Text("#", modifier = Modifier.width(24.dp), fontWeight = FontWeight.Bold, fontSize = 10.sp, color = Color.Black)
+                        Text("Task Description", modifier = Modifier.weight(1f), fontWeight = FontWeight.Bold, fontSize = 10.sp, color = Color.Black)
+                        Text("1st Take", modifier = Modifier.width(60.dp), fontWeight = FontWeight.Bold, fontSize = 10.sp, textAlign = TextAlign.Center, color = Color.Black)
                         if (showTake2) {
-                            Text("2nd Take", modifier = Modifier.width(60.dp), fontWeight = FontWeight.Bold, fontSize = 10.sp, textAlign = TextAlign.Center)
+                            Text("2nd Take", modifier = Modifier.width(60.dp), fontWeight = FontWeight.Bold, fontSize = 10.sp, textAlign = TextAlign.Center, color = Color.Black)
                         }
                     }
 
@@ -404,87 +504,92 @@ fun TrainingCertificationDialog(
                         }
                     }
                 }
-            }
-        },
-        confirmButton = {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                // Print PDF Outcome Button
-                OutlinedButton(
-                    onClick = {
-                        val recordToPrint = TrainingRecord(
-                            employeeId = employee.employeeNo ?: employee.id,
-                            employeeName = "${employee.firstName ?: ""} ${employee.lastName ?: ""}".trim(),
-                            position = activeStation,
-                            agency = employee.department,
-                            dateHired = employee.dateHired,
-                            trainingStartDate = startDate,
-                            trainingEndDate = endDate,
-                            trainerName = trainerName.ifBlank { "Validator / Trainer" },
-                            trainerPosition = trainerPos,
-                            moduleName = currentModule.title,
-                            checkedItemsTake1 = checkedItems1stTake.joinToString(","),
-                            scoreTake1 = score1,
-                            totalItems = totalItems,
-                            percentageTake1 = percentage1,
-                            dateTake1 = dateTake1,
-                            remarksTake1 = remarks1stTake.ifBlank { if (percentage1 >= currentModule.passingThresholdPercent) "PASSED" else "FAILED" },
-                            checkedItemsTake2 = checkedItems2ndTake.joinToString(","),
-                            scoreTake2 = score2,
-                            percentageTake2 = percentage2,
-                            dateTake2 = if (showTake2) dateTake2 else null,
-                            remarksTake2 = if (showTake2) remarks2ndTake.ifBlank { if (percentage2 >= currentModule.passingThresholdPercent) "PASSED" else "FAILED" } else null,
-                            isCertified = isCertified
-                        )
-                        TrainingPdfPrinter.printFullTrainingRecord(context, employee, trainingRecords, recordToPrint)
-                    }
-                ) {
-                    Icon(Icons.Default.Print, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(4.dp))
-                    Text("Print PDF Outcome", fontSize = 11.sp)
-                }
 
-                // Save Record Button
-                Button(
-                    onClick = {
-                        val newRecord = TrainingRecord(
-                            employeeId = employee.employeeNo ?: employee.id,
-                            employeeName = "${employee.firstName ?: ""} ${employee.lastName ?: ""}".trim(),
-                            position = activeStation,
-                            agency = employee.department,
-                            dateHired = employee.dateHired,
-                            trainingStartDate = startDate,
-                            trainingEndDate = endDate,
-                            trainerName = trainerName.ifBlank { "Validator / Trainer" },
-                            trainerPosition = trainerPos,
-                            moduleName = currentModule.title,
-                            checkedItemsTake1 = checkedItems1stTake.joinToString(","),
-                            scoreTake1 = score1,
-                            totalItems = totalItems,
-                            percentageTake1 = percentage1,
-                            dateTake1 = dateTake1,
-                            remarksTake1 = remarks1stTake.ifBlank { if (percentage1 >= currentModule.passingThresholdPercent) "PASSED" else "FAILED" },
-                            checkedItemsTake2 = checkedItems2ndTake.joinToString(","),
-                            scoreTake2 = score2,
-                            percentageTake2 = percentage2,
-                            dateTake2 = if (showTake2) dateTake2 else null,
-                            remarksTake2 = if (showTake2) remarks2ndTake.ifBlank { if (percentage2 >= currentModule.passingThresholdPercent) "PASSED" else "FAILED" } else null,
-                            isCertified = isCertified
-                        )
-                        viewModel.saveTrainingRecord(newRecord)
-                        onDismiss()
-                    },
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFCC0000))
+                Spacer(Modifier.height(8.dp))
+
+                // Bottom Responsive Action Buttons (Print PDF & Save)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Icon(Icons.Default.Save, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(4.dp))
-                    Text("Save Evaluation", fontSize = 11.sp)
+                    OutlinedButton(
+                        onClick = {
+                            val recordToPrint = TrainingRecord(
+                                employeeId = employee.employeeNo ?: employee.id,
+                                employeeName = "${employee.firstName ?: ""} ${employee.lastName ?: ""}".trim(),
+                                position = activeStation,
+                                agency = employee.department,
+                                dateHired = employee.dateHired,
+                                trainingStartDate = startDate,
+                                trainingEndDate = endDate,
+                                trainerName = trainerName.ifBlank { "Validator / Trainer" },
+                                trainerPosition = trainerPos,
+                                moduleName = currentModule.title,
+                                checkedItemsTake1 = checkedItems1stTake.joinToString(","),
+                                scoreTake1 = score1,
+                                totalItems = totalItems,
+                                percentageTake1 = percentage1,
+                                dateTake1 = dateTake1,
+                                remarksTake1 = remarks1stTake.ifBlank { if (percentage1 >= currentModule.passingThresholdPercent) "PASSED" else "FAILED" },
+                                checkedItemsTake2 = checkedItems2ndTake.joinToString(","),
+                                scoreTake2 = score2,
+                                percentageTake2 = percentage2,
+                                dateTake2 = if (showTake2) dateTake2 else null,
+                                remarksTake2 = if (showTake2) remarks2ndTake.ifBlank { if (percentage2 >= currentModule.passingThresholdPercent) "PASSED" else "FAILED" } else null,
+                                isCertified = isCertified
+                            )
+                            TrainingPdfPrinter.printFullTrainingRecord(context, employee, trainingRecords, recordToPrint)
+                        },
+                        modifier = Modifier.weight(1f).height(42.dp),
+                        shape = RoundedCornerShape(8.dp)
+                    ) {
+                        Icon(Icons.Default.Print, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text("Print PDF", fontSize = 11.sp, maxLines = 1)
+                    }
+
+                    Button(
+                        onClick = {
+                            val newRecord = TrainingRecord(
+                                employeeId = employee.employeeNo ?: employee.id,
+                                employeeName = "${employee.firstName ?: ""} ${employee.lastName ?: ""}".trim(),
+                                position = activeStation,
+                                agency = employee.department,
+                                dateHired = employee.dateHired,
+                                trainingStartDate = startDate,
+                                trainingEndDate = endDate,
+                                trainerName = trainerName.ifBlank { "Validator / Trainer" },
+                                trainerPosition = trainerPos,
+                                moduleName = currentModule.title,
+                                checkedItemsTake1 = checkedItems1stTake.joinToString(","),
+                                scoreTake1 = score1,
+                                totalItems = totalItems,
+                                percentageTake1 = percentage1,
+                                dateTake1 = dateTake1,
+                                remarksTake1 = remarks1stTake.ifBlank { if (percentage1 >= currentModule.passingThresholdPercent) "PASSED" else "FAILED" },
+                                checkedItemsTake2 = checkedItems2ndTake.joinToString(","),
+                                scoreTake2 = score2,
+                                percentageTake2 = percentage2,
+                                dateTake2 = if (showTake2) dateTake2 else null,
+                                remarksTake2 = if (showTake2) remarks2ndTake.ifBlank { if (percentage2 >= currentModule.passingThresholdPercent) "PASSED" else "FAILED" } else null,
+                                isCertified = isCertified
+                            )
+                            viewModel.saveTrainingRecord(newRecord)
+                            onDismiss()
+                        },
+                        modifier = Modifier.weight(1f).height(42.dp),
+                        shape = RoundedCornerShape(8.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFCC0000))
+                    ) {
+                        Icon(Icons.Default.Save, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text("Save Evaluation", fontSize = 11.sp, maxLines = 1)
+                    }
                 }
             }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Close") }
         }
-    )
+    }
 
     // Interactive Date Picker Dialog
     if (activeDatePickerTarget != null) {

@@ -5316,59 +5316,6 @@ fun EmployeeDetailScreen(
                     }
                 }
 
-                // Station Certification & Training Manuals Section (TKS)
-                if (employee != null) {
-                    Spacer(Modifier.height(4.dp))
-                    Card(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f)),
-                        shape = RoundedCornerShape(12.dp)
-                    ) {
-                        Column(modifier = Modifier.padding(12.dp)) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(Icons.Default.School, contentDescription = null, tint = Color(0xFFCC0000), modifier = Modifier.size(18.dp))
-                                    Spacer(Modifier.width(6.dp))
-                                    Text("Station Training & Certification (TKS)", fontWeight = FontWeight.Bold, fontSize = 12.5.sp)
-                                }
-                                Text("Tap station to train", fontSize = 9.5.sp, color = Color.Gray)
-                            }
-                            Spacer(Modifier.height(8.dp))
-                            val stationList = listOf("Team Leader", "Manager", "Assistant Manager", "Cashier", "Dispatch", "SS", "DJ", "CIC", "Assembler", "Fryer", "Backup", "Noodle", "So", "Buzzer", "Senior Crew", "Coordinator", "Milksha", "Soda", "Halo-Halo")
-                            FlowRow(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                verticalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                stationList.forEach { pos ->
-                                    val isDone = employee.certifiedPositions?.contains(pos) == true
-                                    AssistChip(
-                                        onClick = {
-                                            targetTrainingStation = pos
-                                            targetTrainingEmployee = employee
-                                        },
-                                        label = { Text(pos, fontSize = 10.sp, fontWeight = if (isDone) FontWeight.Bold else FontWeight.Normal) },
-                                        leadingIcon = {
-                                            Icon(
-                                                if (isDone) Icons.Default.CheckCircle else Icons.Default.School,
-                                                contentDescription = null,
-                                                modifier = Modifier.size(12.dp),
-                                                tint = if (isDone) Color(0xFF16A34A) else Color(0xFFCC0000)
-                                            )
-                                        },
-                                        colors = if (isDone) AssistChipDefaults.assistChipColors(containerColor = Color(0xFFDCFCE7), labelColor = Color(0xFF15803D)) else AssistChipDefaults.assistChipColors(),
-                                        modifier = Modifier.height(28.dp)
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-
                 if (loggedInEmployee?.id == (employee?.id ?: -1) || loggedInEmployee?.isAdmin == true) {
                     FlowRow(
                         modifier = Modifier
@@ -5998,6 +5945,59 @@ fun EmployeeDetailScreen(
                                 showEditIcon = isEditMode,
                                 onEdit = { editingField = "Pants Size"; editingValue = employee?.pantsSize ?: "" }
                             )
+                        }
+                    }
+
+                    // Station Certification & Training Manuals Section (TKS)
+                    if (employee != null) {
+                        Spacer(Modifier.height(16.dp))
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f)),
+                            shape = RoundedCornerShape(12.dp)
+                        ) {
+                            Column(modifier = Modifier.padding(12.dp)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Icon(Icons.Default.School, contentDescription = null, tint = Color(0xFFCC0000), modifier = Modifier.size(18.dp))
+                                        Spacer(Modifier.width(6.dp))
+                                        Text("Station Training & Certification (TKS)", fontWeight = FontWeight.Bold, fontSize = 12.5.sp)
+                                    }
+                                    Text("Tap station to train", fontSize = 9.5.sp, color = Color.Gray)
+                                }
+                                Spacer(Modifier.height(8.dp))
+                                val stationList = listOf("Cashier", "Dispatch", "SS", "DJ", "CIC", "Assembler", "Fryer", "Backup", "Noodle", "So", "Buzzer", "Milksha", "Soda", "Halo-Halo")
+                                FlowRow(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    stationList.forEach { pos ->
+                                        val isDone = employee.certifiedPositions?.contains(pos) == true
+                                        AssistChip(
+                                            onClick = {
+                                                targetTrainingStation = pos
+                                                targetTrainingEmployee = employee
+                                            },
+                                            label = { Text(pos, fontSize = 10.sp, fontWeight = if (isDone) FontWeight.Bold else FontWeight.Normal) },
+                                            leadingIcon = {
+                                                Icon(
+                                                    if (isDone) Icons.Default.CheckCircle else Icons.Default.School,
+                                                    contentDescription = null,
+                                                    modifier = Modifier.size(12.dp),
+                                                    tint = if (isDone) Color(0xFF16A34A) else Color(0xFFCC0000)
+                                                )
+                                            },
+                                            colors = if (isDone) AssistChipDefaults.assistChipColors(containerColor = Color(0xFFDCFCE7), labelColor = Color(0xFF15803D)) else AssistChipDefaults.assistChipColors(),
+                                            modifier = Modifier.height(28.dp)
+                                        )
+                                    }
+                                }
+                            }
                         }
                     }
 
