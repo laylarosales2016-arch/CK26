@@ -2569,9 +2569,20 @@ class AttendanceViewModel(
         }
     }
 
-    fun triggerAutomaticIRForLateness(employee: Employee, latenessMinutes: Int, dateStr: String, shiftTimeStr: String = "08:00 AM - 05:00 PM") {
+    fun triggerAutomaticIRForLateness(employee: Employee, latenessMinutes: Int, dateStr: String, shiftTimeStr: String = "") {
         if (latenessMinutes < 5) return
-        val reportId = "IR-${employee.employeeNo ?: employee.id}-${dateStr.replace("-", "")}"
+        val empNo = employee.employeeNo ?: employee.id
+        val reportId = "IR-$empNo-${dateStr.replace("-", "")}"
+        
+        val daySched = allSchedules.value.find { it.date == dateStr && (it.employeeId == employee.id || it.employeeId == empNo) }
+        val finalShiftTime = if (!shiftTimeStr.isNullOrBlank() && !shiftTimeStr.lowercase().contains("min")) {
+            shiftTimeStr
+        } else if (daySched != null && !daySched.scheduleText.isNullOrBlank() && !daySched.scheduleText!!.lowercase().contains("min")) {
+            daySched.scheduleText!!
+        } else {
+            "08:00 AM - 05:00 PM"
+        }
+
         val newReport = com.example.cod.model.IncidentReport(
             id = reportId,
             title = "Tardiness Notice: Late by $latenessMinutes minutes",
@@ -2580,7 +2591,7 @@ class AttendanceViewModel(
             department = "Chowking SM Clark",
             date = dateStr,
             incidentDate = dateStr,
-            incidentTime = shiftTimeStr.ifBlank { "08:00 AM - 05:00 PM" },
+            incidentTime = finalShiftTime,
             incidentSource = "Late",
             ruleDescription = "Tardiness - Arrived $latenessMinutes minutes late on $dateStr",
             details = "Member employee arrived $latenessMinutes minutes late on $dateStr.",

@@ -50,85 +50,82 @@ object CashierTrainingData {
     val modules = listOf(
         TrainingModuleDefinition(
             title = "Counter Cleaning & Preparation",
-            categoryName = "Equipment & Counter Items",
+            categoryName = "Counter Cns",
             items = listOf(
-                TrainingModuleItem("Granite Counter", "1. Prepare cleaning tools and chemicals: White Towel, Pink Towel, Spray Bottle with light cleaning solution & Sanitizer."),
-                TrainingModuleItem("Granite Counter", "2. Spray all purpose sanitizer on granite counter and spread evenly using white towel."),
-                TrainingModuleItem("Granite Counter", "3. Air Dry granite counter completely."),
-                TrainingModuleItem("POS System", "1. Prepare cleaning tools and chemicals."),
-                TrainingModuleItem("POS System", "2. Spray small amount of APC/Lin 65 on pink towel."),
-                TrainingModuleItem("POS System", "3. Wipe surface of the POS terminal."),
-                TrainingModuleItem("POS System", "4. Air dry POS screen and keypad."),
-                TrainingModuleItem("Station Display", "1. Turn on peripheral devices and server computer located at MOD office including counter POS."),
-                TrainingModuleItem("Station Display", "2. Turn on all station display monitors as well as station printers."),
-                TrainingModuleItem("Preparation", "1. Set-up and startup needed counter equipment."),
-                TrainingModuleItem("Preparation", "2. Prepare needed tools & utensils (Round tray, Table Number, Straw Dispenser, Pboxes, Food pans, Tumblers, Thermopot, Ice Tongs, Sauce dish, Measuring spoon)."),
-                TrainingModuleItem("Preparation", "3. Prepare condiments (Dimsum sauce, Chili Oil, Calamansi, Sweet & Sour, Vinegar, Ketchup) and utensils (Spoon, Fork, Spork, Chopsticks)."),
-                TrainingModuleItem("Preparation", "4. Place secondary packaging on table (Paper bags #4, #12, #16, #20 and Plastic bags)."),
-                TrainingModuleItem("Preparation", "5. Ensure counter station is fully operational and ready to use.")
+                TrainingModuleItem("GRANITE COUNTER", "1. Prepare cleaning tools and chemicals: White Towel, Pink Towel, Spray Bottle with light cleaning solution and another bottle sanitizer red color."),
+                TrainingModuleItem("GRANITE COUNTER", "2. Spray all purpose sanitizer on the granite counter and spread evenly using white towel."),
+                TrainingModuleItem("GRANITE COUNTER", "3. Air Dry"),
+                TrainingModuleItem("POS", "1. Prepare cleaning tools and chemicals."),
+                TrainingModuleItem("POS", "2. Spray small amount of Lin 65 on pink towel."),
+                TrainingModuleItem("POS", "3. Wipe surface of the POS."),
+                TrainingModuleItem("POS", "4. Wipe surface of the POS."),
+                TrainingModuleItem("POS", "5. Air dry."),
+                TrainingModuleItem("STATION DISPLAY SYSTEM", "1. Turn on the peripheral devices and the server computer located at the manager's office including POS at counter."),
+                TrainingModuleItem("STATION DISPLAY SYSTEM", "2. Turn on all station display monitors as well as station printers."),
+                TrainingModuleItem("PREPARATION OF T&U, CONDIMENTS & PACKAGING", "1. SET-UP and STARTUP needed equipment"),
+                TrainingModuleItem("PREPARATION OF T&U, CONDIMENTS & PACKAGING", "2. PREPARE needed tools and utensils (Round tray, Table Number, Straw Dispenser, Pboxes for utensils & micellaneous items, Food pans for condiments, Tumbler Rack, Tumbler, Thermopot, Ice Tong, Ice tongs, Sauce dish, Shovel Type measuring spoon)."),
+                TrainingModuleItem("PREPARATION OF T&U, CONDIMENTS & PACKAGING", "3. Prepare the condiments (Dimsum sauce, Chili Oil, Calamansi, Sweet and sour sauce, Vinegar, Ketchup) and micellaneous items on Pboxes (Disposable spoon, Disposable fork, Disposable Spork, Chopsticks)."),
+                TrainingModuleItem("PREPARATION OF T&U, CONDIMENTS & PACKAGING", "4. PLACE secondary packaging on the table: Paper Bags (For Green Stores) Small, Medium, Large and Extra Large | Oxo Plastic Bags (For Non Green Stores) | Paper Bag # 4, # 12, # 16, # 20."),
+                TrainingModuleItem("PREPARATION OF T&U, CONDIMENTS & PACKAGING", "5. The Counter Station is now ready to use.")
             ),
             passingThresholdPercent = 70
         ),
         TrainingModuleDefinition(
-            title = "Receiving of Funds",
-            categoryName = "Cashiering Opening & Endorsement",
+            title = "Receiving & Endorsing Funds (POS Operations)",
+            categoryName = "Receiving of funds",
             items = listOf(
-                TrainingModuleItem("Receiving Cash Funds", "1. Receive 'Add Loan' / Money Cash Fund (MCF) from MOD."),
-                TrainingModuleItem("Receiving Cash Funds", "2. Sign Add Loan endorsement logbook."),
-                TrainingModuleItem("Receiving Cash Funds", "3. Witness the amount entered by MOD in the POS."),
-                TrainingModuleItem("Receiving Cash Funds", "4. Keep MOD's Add Loan receipt safely."),
-                TrainingModuleItem("Receiving Cash Funds", "5. Place the cash funds inside Cash Register drawer."),
-                TrainingModuleItem("POS Sign-In", "1. If POS is signed on, Cashier enters his/her employee code."),
-                TrainingModuleItem("POS Sign-In", "2. Cashier uses swipe card or password to enter system."),
-                TrainingModuleItem("POS Sign-In", "3. Start entering transactions by pressing DINE-IN button."),
-                TrainingModuleItem("Endorsing Sales", "1. Perform CA Break and return cash fund & sales to MOD."),
-                TrainingModuleItem("Endorsing Sales", "2. Accomplish sales breakdown form and endorse to MOD."),
-                TrainingModuleItem("Endorsing Sales", "3. Witness dropping of sales in safe."),
-                TrainingModuleItem("Endorsing Sales", "4. Sign Daily Cash Position Report (DCPR) prepared by MOD.")
+                TrainingModuleItem("Receiving Of Cash Funds", "1. Cashier (CA) to RECEIVE 'Add Loan' also known as Money Cash Fund (MCF) from MOD."),
+                TrainingModuleItem("Receiving Of Cash Funds", "2. SIGN Add loan endorsement logbook."),
+                TrainingModuleItem("Receiving Of Cash Funds", "3. WITNESS the amount entered by MOD in the POS."),
+                TrainingModuleItem("Receiving Of Cash Funds", "4. KEEP MOD's Add loan receipt."),
+                TrainingModuleItem("Receiving Of Cash Funds", "5. PLACE the funds inside the Cash Register."),
+                TrainingModuleItem("SIGNING-IN ON THE POS", "1. If POS is signed on, CA to enter his/her code."),
+                TrainingModuleItem("SIGNING-IN ON THE POS", "2. CA to use his/her own swipe card to enter password."),
+                TrainingModuleItem("SIGNING-IN ON THE POS", "3. Start entering transaction by pressing the DINE-IN button."),
+                TrainingModuleItem("ENDORSING CASH FUNDS AND SALES TO MOD", "1. PERFORM CA Break and RETURN cash fund and sales to MOD."),
+                TrainingModuleItem("ENDORSING CASH FUNDS AND SALES TO MOD", "2. CA to ACCOMPLISH sales breakdown form and endorse it to MOD."),
+                TrainingModuleItem("ENDORSING CASH FUNDS AND SALES TO MOD", "3. CA to witness dropping of sales."),
+                TrainingModuleItem("ENDORSING CASH FUNDS AND SALES TO MOD", "4. CA to sign Daily Cash Position Report (DCPR) prepared by MOD"),
+                TrainingModuleItem("CLEANING AND SANITIZING OF COUNTER AREA (GRANITE)", "1. Prepare cleaning tools and chemicals."),
+                TrainingModuleItem("CLEANING AND SANITIZING OF COUNTER AREA (GRANITE)", "2. Remove tools and utensils found in counter except table top equipment (i.e. POS, Soda and Ice Tea Dispenser)."),
+                TrainingModuleItem("CLEANING AND SANITIZING OF COUNTER AREA (GRANITE)", "3. Spray APC cleaning solution on the counter."),
+                TrainingModuleItem("CLEANING AND SANITIZING OF COUNTER AREA (GRANITE)", "4. Wipe and clean the surface of the granite counter including the underneath surface using pink towel."),
+                TrainingModuleItem("CLEANING AND SANITIZING OF COUNTER AREA (GRANITE)", "5. Spray Quat Non-Food contact Solution on the granite counter and spread evenly using white towel."),
+                TrainingModuleItem("CLEANING AND SANITIZING OF COUNTER AREA (GRANITE)", "6. Air Dry"),
+                TrainingModuleItem("CLEANING AND SANITIZING OF COUNTER AREA (POS AND PRINTER)", "1. Prepare cleaning tools and chemicals."),
+                TrainingModuleItem("CLEANING AND SANITIZING OF COUNTER AREA (POS AND PRINTER)", "2. Spray small amount of APC light on Pink towel."),
+                TrainingModuleItem("CLEANING AND SANITIZING OF COUNTER AREA (POS AND PRINTER)", "3. Wipe surface of POS"),
+                TrainingModuleItem("CLEANING AND SANITIZING OF COUNTER AREA (POS AND PRINTER)", "4. Air Dry")
             ),
-            passingThresholdPercent = 100
+            passingThresholdPercent = 70
         ),
         TrainingModuleDefinition(
-            title = "Dine-In Order Processing",
-            categoryName = "Counter Order Taking",
+            title = "Dine -In Order Processing",
+            categoryName = "Dine -In",
             items = listOf(
-                TrainingModuleItem("Order Processing", "1. Smile, Greet & Wave to the customer sincerely upon arrival."),
-                TrainingModuleItem("Order Processing", "2. Do active suggestive selling and take order accurately."),
-                TrainingModuleItem("Order Processing", "3. Punch the order into POS correctly."),
-                TrainingModuleItem("Order Processing", "4. Apply valid discount if applicable and state total amount clearly."),
-                TrainingModuleItem("Order Processing", "5. Receive payment & punch transaction into POS."),
-                TrainingModuleItem("Order Processing", "6. Issue receipt, table number, and exact change."),
-                TrainingModuleItem("Order Processing", "7. Thank the customer warmly and advise them to wait for their order.")
+                TrainingModuleItem("ORDER PROCESSING", "1. Smile, Greet & Wave to the customer sincerely"),
+                TrainingModuleItem("ORDER PROCESSING", "2. Do suggestive selling and take the order accurately"),
+                TrainingModuleItem("ORDER PROCESSING", "3. Punch the order."),
+                TrainingModuleItem("ORDER PROCESSING", "4. Apply discount and state the total amount."),
+                TrainingModuleItem("ORDER PROCESSING", "5. Receive & punch the payment."),
+                TrainingModuleItem("ORDER PROCESSING", "6. Give receipt, table number, and change, if applicable."),
+                TrainingModuleItem("ORDER PROCESSING", "7. Thank the customer and ask to wait for their order")
             ),
-            passingThresholdPercent = 100
+            passingThresholdPercent = 70
         ),
         TrainingModuleDefinition(
-            title = "Take Out Booth",
-            categoryName = "Take Out Operations",
+            title = "Take out booth Order Taking",
+            categoryName = "Take out booth",
             items = listOf(
-                TrainingModuleItem("Take Out Booth", "1. Greet the customer with smiling eyes & wear face mask."),
-                TrainingModuleItem("Take Out Booth", "2. Ensure safety and sanitation requirements are met before operating booth."),
-                TrainingModuleItem("Take Out Booth", "3. Suggest products & take order accurately."),
-                TrainingModuleItem("Take Out Booth", "4. Calculate total amount & request payment in plastic container."),
-                TrainingModuleItem("Take Out Booth", "5. Write down final order in manual Official Receipt (OR) with prices."),
-                TrainingModuleItem("Take Out Booth", "6. Give change & issue white copy of manual OR."),
-                TrainingModuleItem("Take Out Booth", "7. Thank customer & provide table number / order claim tag."),
-                TrainingModuleItem("Take Out Booth", "8. Provide promise time & advise customer to claim at pickup table.")
+                TrainingModuleItem("Order Taking", "1. Greet the customer with a 'smiling eyes' (Ensure that all safety and social distancing requirements are met before operating the takeout booth. Ordertaker should wear face mask while in the takeout booth)."),
+                TrainingModuleItem("Order Taking", "2. Suggest products and take the order accurately"),
+                TrainingModuleItem("Order Taking", "3. Calculate the total amount and request the customer to place the payment on the Plastic Container."),
+                TrainingModuleItem("Order Taking", "4. Write down final orders in the manual OR with the price per product and total amount."),
+                TrainingModuleItem("Order Taking", "5. Give change and issue the white copy of the manual OR."),
+                TrainingModuleItem("Order Taking", "6. Thank the customer & give table number."),
+                TrainingModuleItem("Order Taking", "7. Provide promise time and advise them to wait and claim their order at the pickup table beside the booth.")
             ),
-            passingThresholdPercent = 100
-        ),
-        TrainingModuleDefinition(
-            title = "Drive Thru Cashiering",
-            categoryName = "Drive Thru Operations",
-            items = listOf(
-                TrainingModuleItem("Drive Thru", "1. Greet customer warmly through headset / window."),
-                TrainingModuleItem("Drive Thru", "2. Take order accurately & repeat order to customer for verification."),
-                TrainingModuleItem("Drive Thru", "3. Announce total bill clearly & request payment."),
-                TrainingModuleItem("Drive Thru", "4. Process payment, issue official receipt & exact change."),
-                TrainingModuleItem("Drive Thru", "5. Hand over complete food order with condiments and napkins."),
-                TrainingModuleItem("Drive Thru", "6. Thank customer and invite them to return.")
-            ),
-            passingThresholdPercent = 100
+            passingThresholdPercent = 70
         )
     )
 
@@ -796,37 +793,59 @@ object CashierTrainingData {
             passingThresholdPercent = 70
         ),
         TrainingModuleDefinition(
-            title = "Pork Chao Fan (PCF 3 & 6 Orders)",
-            categoryName = "PCF Cooking SOP",
+            title = "Pork Chao Fan (PCF 3 Orders)",
+            categoryName = "PCF 3 Orders SOP",
             items = listOf(
-                TrainingModuleItem("ETU Needed", "1. Induction cooker, Converted LPB, Deeper Wok, Hard Plastic Turner, Ld 105, 10x7 food keeper, 5x4 food keeper by 1 inch, Mixing bowl, 1 Tsp, Halo portioning cup Medium size, Stainless Food pan."),
-                TrainingModuleItem("Portioning 3 Orders", "Plain oil: 2 scoops Ld105 | Fresh Egg: 1 pc | Chao Fan rice: 600g | Light soy sauce: 1 Tsp | Pre Portioned pork rice meat: 85g | Fried rice premix: 9g | Blanched kangkong: 30g"),
-                TrainingModuleItem("Cooking Procedure 3 Orders", "1. PREHEAT wok for 20s (2 min 40 secs countdown)."),
-                TrainingModuleItem("Cooking Procedure 3 Orders", "2. LARD with plain oil (TURN to Setting 18) @ 2:20."),
-                TrainingModuleItem("Cooking Procedure 3 Orders", "3. ADD egg/s. Properly cook egg until formed @ 2:10."),
-                TrainingModuleItem("Cooking Procedure 3 Orders", "4. ADD pre-portioned PCF Meat beside cooked egg. SAUTE @ 2:00."),
-                TrainingModuleItem("Cooking Procedure 3 Orders", "5. ADD chao fan rice. FAST AND CONTINUOUS STIRRING @ 1:50."),
-                TrainingModuleItem("Cooking Procedure 3 Orders", "6. ADD Fried Rice Premix. FAST AND CONTINUOUS STIRRING @ 1:00."),
-                TrainingModuleItem("Cooking Procedure 3 Orders", "7. ADD and MIX blanched kangkong @ 0:20."),
-                TrainingModuleItem("Cooking Procedure 3 Orders", "8. TURN OFF IW. TRANSFER Cooked Product to SS Food Pan @ 0:00 (Cooked Temp: At least 75°C, Staging: 20 mins in bain marie)."),
-                TrainingModuleItem("Portioning 6 Orders", "Plain oil: 4 scoops Ld105 | Fresh Egg: 2 pcs | Chao Fan rice: 1200g | Light soy sauce: 2 Tsp | Pre Portioned pork rice meat: 170g | Fried rice premix: 18g | Blanched kangkong: 60g"),
-                TrainingModuleItem("Cooking Procedure 6 Orders", "1. PREHEAT wok for 20s (3 min 15 secs countdown). LARD @ 2:55 Setting 19. ADD egg @ 2:45. ADD PCF Meat & Saute @ 2:35. ADD rice & fast stir @ 2:20. ADD Premix & fast stir @ 1:20. ADD kangkong @ 0:20. TURN OFF @ 0:00 (Cooked Temp: At least 75°C).")
+                TrainingModuleItem("Part I ETU", "1. Induction cooker | 2. Converted LPB | 3. Deeper Wok | 4. Hard Plastic Turner | 5. Ld 105 | 6. 10x7 food keeper | 7. 5x4 food keeper by 1 inch | 8. Mixing bowl | 9. 1 Tsp | 10. Halo portioning cup Medium size | 11. Stainless Food pan"),
+                TrainingModuleItem("Part II Portioning Guide", "Plain oil: 2 scoops Ld105 | Fresh Egg: 1 pc | Chao Fan rice: 600g | Light soy sauce: 1 Tsp | Pre Portioned pork rice meat: 85g | Fried rice premix: 9g | Blanched kangkong: 30g"),
+                TrainingModuleItem("Part III Cooking Procedure", "1. PREHEAT wok for 20s (Cooking Time: 2 min and 40 secs)."),
+                TrainingModuleItem("Part III Cooking Procedure", "2. LARD with plain oil (TURN to Setting 18) @ 2:20."),
+                TrainingModuleItem("Part III Cooking Procedure", "3. ADD the egg/s. Properly Cook Egg until formed @ 2:10."),
+                TrainingModuleItem("Part III Cooking Procedure", "4. ADD pre-portioned PCF Meat beside cooked egg. SAUTE @ 2:00."),
+                TrainingModuleItem("Part III Cooking Procedure", "5. ADD chao fan rice. FAST AND CONTINUOUS STIRRING @ 1:50."),
+                TrainingModuleItem("Part III Cooking Procedure", "6. ADD Fried Rice Premix. FAST AND CONTINUOUS STIRRING @ 1:00."),
+                TrainingModuleItem("Part III Cooking Procedure", "7. ADD and MIX blanched kangkong @ 0:20."),
+                TrainingModuleItem("Part III Cooking Procedure", "8. TURN OFF IW. TRANSFER Cooked Product to SS Food Pan @ 0:00."),
+                TrainingModuleItem("Part III Cooking Procedure", "9. CHECK cooked temperature immediately (At least 75°C)."),
+                TrainingModuleItem("Part III Cooking Procedure", "10. Transfer in baine marie (Staging time: 20 mins).")
             ),
             passingThresholdPercent = 70
         ),
         TrainingModuleDefinition(
-            title = "Beef Chao Fan (BCF)",
-            categoryName = "BCF Cooking SOP",
+            title = "Pork Chao Fan (PCF 6 Orders)",
+            categoryName = "PCF 6 Orders SOP",
             items = listOf(
-                TrainingModuleItem("Portioning 3 Orders", "Plain oil: 2 scoops Ld105 | Fresh Egg: 2 pcs | Chao Fan rice: 600g | Light soy sauce: 1 Tsp | Cabbage slice: 45g | Pre Portioned Beef rice meat: 85g | Fried rice premix: 9g"),
-                TrainingModuleItem("Cooking Procedure", "1. PREHEAT wok for 20s (2 min 55 secs countdown)."),
-                TrainingModuleItem("Cooking Procedure", "2. LARD with plain oil (TURN to Setting 18) @ 2:35."),
-                TrainingModuleItem("Cooking Procedure", "3. ADD egg/s. Properly cook egg until formed @ 2:25."),
-                TrainingModuleItem("Cooking Procedure", "4. ADD pre-portioned BCF Meat beside cooked egg. SAUTE @ 2:15."),
-                TrainingModuleItem("Cooking Procedure", "5. ADD chao fan rice and cabbage. FAST AND CONTINUOUS STIRRING @ 1:55."),
-                TrainingModuleItem("Cooking Procedure", "6. ADD Fried Rice Premix. FAST AND CONTINUOUS STIRRING @ 1:00."),
-                TrainingModuleItem("Cooking Procedure", "7. ADD pre-portioned spring onion @ 0:20."),
-                TrainingModuleItem("Cooking Procedure", "8. TURN OFF IW. TRANSFER Cooked Product to SS Food Pan @ 0:00 (Cooked Temp: At least 75°C, Staging: 20 mins in bain marie).")
+                TrainingModuleItem("Part I ETU", "1. Induction cooker | 2. Converted LPB | 3. Deeper Wok | 4. Hard Plastic Turner | 5. Ld 105 | 6. 10x7 food keeper | 7. 5x4 food keeper by 1 inch | 8. Mixing bowl | 9. 1 Tsp | 10. Halo portioning cup Medium size | 11. Stainless Food pan"),
+                TrainingModuleItem("Part II Portioning Guide", "Plain oil: 4 scoops Ld105 | Fresh Egg: 2 pcs | Chao Fan rice: 1200g | Light soy sauce: 2 Tsp | Pre Portioned pork rice meat: 170g | Fried rice premix: 18g | Blanched kangkong: 60g"),
+                TrainingModuleItem("Part III Cooking Procedure", "1. PREHEAT wok for 20s (Cooking Time: 3 min and 15 secs)."),
+                TrainingModuleItem("Part III Cooking Procedure", "2. LARD with plain oil (TURN to Setting 19) @ 2:55."),
+                TrainingModuleItem("Part III Cooking Procedure", "3. ADD the egg/s. Properly Cook Egg until formed @ 2:45."),
+                TrainingModuleItem("Part III Cooking Procedure", "4. ADD pre-portioned PCF Meat beside cooked egg. SAUTE @ 2:35."),
+                TrainingModuleItem("Part III Cooking Procedure", "5. ADD chao fan rice. FAST AND CONTINUOUS STIRRING @ 2:20."),
+                TrainingModuleItem("Part III Cooking Procedure", "6. ADD Fried Rice Premix. FAST AND CONTINUOUS STIRRING @ 1:20."),
+                TrainingModuleItem("Part III Cooking Procedure", "7. ADD and MIX blanched kangkong @ 0:20."),
+                TrainingModuleItem("Part III Cooking Procedure", "8. TURN OFF IW. TRANSFER Cooked Product to SS Food Pan @ 0:00."),
+                TrainingModuleItem("Part III Cooking Procedure", "9. CHECK cooked temperature immediately (At least 75°C)."),
+                TrainingModuleItem("Part III Cooking Procedure", "10. Transfer in baine marie (Staging time: 20 mins).")
+            ),
+            passingThresholdPercent = 70
+        ),
+        TrainingModuleDefinition(
+            title = "Beef Chao Fan (BCF 3 Orders)",
+            categoryName = "BCF 3 Orders SOP",
+            items = listOf(
+                TrainingModuleItem("Part I ETU", "1. Induction cooker | 2. Converted LPB | 3. Deeper Wok | 4. Hard Plastic Turner | 5. Ld 105 | 6. 10x7 food keeper | 7. 5x4 food keeper by 1 inch | 8. Mixing bowl | 9. 1 Tsp | 10. Halo portioning cup Medium size | 11. Stainless Food pan"),
+                TrainingModuleItem("Part II Portioning Guide", "Plain oil: 2 scoops Ld105 | Fresh Egg: 2 pcs | Chao Fan rice: 600g | Light soy sauce: 1 Tsp | Cabbage slice: 45g | Pre Portioned Beef rice meat: 85g | Fried rice premix: 9g"),
+                TrainingModuleItem("Part III Cooking Procedure", "1. PREHEAT wok for 20s (Cooking Time: 2 min and 55 secs)."),
+                TrainingModuleItem("Part III Cooking Procedure", "2. LARD with plain oil (TURN to Setting 18) @ 2:35."),
+                TrainingModuleItem("Part III Cooking Procedure", "3. ADD the egg/s. Properly Cook Egg until formed @ 2:25."),
+                TrainingModuleItem("Part III Cooking Procedure", "4. ADD pre-portioned BCF Meat beside cooked egg. SAUTE @ 2:15."),
+                TrainingModuleItem("Part III Cooking Procedure", "5. ADD chao fan rice and cabbage. FAST AND CONTINUOUS STIRRING @ 1:55."),
+                TrainingModuleItem("Part III Cooking Procedure", "6. ADD Fried Rice Premix. FAST AND CONTINUOUS STIRRING @ 1:00."),
+                TrainingModuleItem("Part III Cooking Procedure", "7. ADD pre-portioned spring onion @ 0:20."),
+                TrainingModuleItem("Part III Cooking Procedure", "8. TURN OFF IW. TRANSFER Cooked Product to SS Food Pan @ 0:00."),
+                TrainingModuleItem("Part III Cooking Procedure", "9. CHECK cooked temperature immediately (At least 75°C)."),
+                TrainingModuleItem("Part III Cooking Procedure", "10. Transfer in baine marie (Staging time: 20 mins).")
             ),
             passingThresholdPercent = 70
         ),
@@ -835,29 +854,92 @@ object CashierTrainingData {
             categoryName = "Pancit Canton SOP",
             items = listOf(
                 TrainingModuleItem("Meat Portioning", "Garlic oil: 1 Ld 105 | Chicken balls: 36 slices | Chicken Strips: 90g | Cabbage: 150g | Carrots Strips: 90g (36 strips) | Spring Onion Strips: 18g | Diluted Canton Sauce: 1 Tbsp"),
-                TrainingModuleItem("Cooking Meat Ingredients", "1. Set timer to count down for 1 min and 10 secs."),
-                TrainingModuleItem("Cooking Meat Ingredients", "2. Preheat wok and start timer setting #20. At 1 min shift setting and lard garlic oil."),
-                TrainingModuleItem("Cooking Meat Ingredients", "3. At 50 secs change settings (Eco kitchen Setting #15 / Cooktek Setting #13), add flash fry chicken strips and sliced chicken balls and saute."),
-                TrainingModuleItem("Cooking Meat Ingredients", "4. At 30 secs add pre-portioned vegetable and stir fry."),
-                TrainingModuleItem("Cooking Meat Ingredients", "5. At 20 secs add canton sauce and stir fry."),
-                TrainingModuleItem("Cooking Meat Ingredients", "6. When timer rings, turn off setting and transfer in food pan (Cooked Temp: 74°C, Staging: 30 minutes)."),
-                TrainingModuleItem("Noodles Portioning", "Blanched Egg noodles: 750g | Canton Sauce: 3 scoops Ld 105 | Garlic oil: 1 scoop L85"),
+                TrainingModuleItem("Cooking Meat Ingredients", "1. set timer to count down for 1 min and 10 secs."),
+                TrainingModuleItem("Cooking Meat Ingredients", "2. Preheat wok and start timer setting # 20."),
+                TrainingModuleItem("Cooking Meat Ingredients", "3. At 1 min shift setting and lard garlic oil."),
+                TrainingModuleItem("Cooking Meat Ingredients", "4. At 50 secs change settings (Eco kitchen Setting # 15 / Cooktek Setting # 13), add flash fry chicken strips and slice chicken balls and saute."),
+                TrainingModuleItem("Cooking Meat Ingredients", "5. At 30 secs add preportioned vegetable and stir fry."),
+                TrainingModuleItem("Cooking Meat Ingredients", "6. At 20 secs add canton sauce and stir fry."),
+                TrainingModuleItem("Cooking Meat Ingredients", "7. When timer rings. Turn off setting and transfer in food pan (Cooked Temp: 74°C)."),
+                TrainingModuleItem("Cooking Meat Ingredients", "8. Place in food pan and stage for 30 minutes."),
+                TrainingModuleItem("Portioning 1 Batch Noodles", "Blanched Egg noodles: 750g | Canton Sauce: 3 scoops Ld 105 | Garlic oil: 1 scoop L85"),
                 TrainingModuleItem("Cooking Egg Noodles", "1. Get blanched egg noodles and add 3 scoops of canton sauce using Ld 105 and mix evenly. Set aside."),
-                TrainingModuleItem("Cooking Egg Noodles", "2. Set timer to 1 min and 45 secs, preheat wok and start timer."),
-                TrainingModuleItem("Cooking Egg Noodles", "3. At 1 min and 25 secs turn setting #15 and add 1 scoop of garlic oil using Ld 85."),
-                TrainingModuleItem("Cooking Egg Noodles", "4. At 1 min and 15 secs add blanched egg noodles with canton sauce and stir fry until time expires."),
-                TrainingModuleItem("Cooking Egg Noodles", "5. When timer rings turn off IW and transfer cooked noodles in 1/4 x 4 slotted food pan (Cooked Temp: 78°C, Staging: 10 minutes in bain marie).")
+                TrainingModuleItem("Cooking Egg Noodles", "2. Set timer to 1 min and 45 secs."),
+                TrainingModuleItem("Cooking Egg Noodles", "3. Set induction wok and preheat wok and start timer."),
+                TrainingModuleItem("Cooking Egg Noodles", "4. At 1 min and 25 secs turn setting # 15 and add 1 scoop of garlic oil using Ld 85."),
+                TrainingModuleItem("Cooking Egg Noodles", "5. At 1 min and 15 secs add blanched egg noodles with canton sauce and stir fry until time expire."),
+                TrainingModuleItem("Cooking Egg Noodles", "6. When timer rings turn off IW and transfer cooked noodles in 1/4 x 4 slotted food pan."),
+                TrainingModuleItem("Cooking Egg Noodles", "7. Check cooked temperature (Cooked Temp: 78°C)."),
+                TrainingModuleItem("Cooking Egg Noodles", "8. Place in baine marie. Staging time: 10 minutes.")
             ),
             passingThresholdPercent = 70
         ),
         TrainingModuleDefinition(
-            title = "Spicy Chao Fan & Spicy Chicken Chao Fan",
-            categoryName = "Spicy Chao Fan SOP",
+            title = "Spicy Chao Fan (3 Orders)",
+            categoryName = "Spicy Chao Fan 3 Orders SOP",
             items = listOf(
-                TrainingModuleItem("Spicy Chao Fan 3 Orders Portioning", "Plain oil: 30g (3 scoop tbsp) | Fresh egg: 1 pc | Pork rice Meat: 85g | Chao fan Rice: 600g | Light Soy sauce: 1 scoop tsp | Carrots bits: 15g (1 scoop Ld 85) | Fried rice premix: 7g | Spicy chao fan sauce: 50g (1 scoop 1.5 ladle) | Blanched kangkong: 30g"),
-                TrainingModuleItem("Spicy Chao Fan 3 Orders Cooking", "1. At Setting #20 (2:40) Preheat wok. -> 2. At 2:20 Setting #18 Lard with plain oil. -> 3. 2:10 Add and cook fresh egg. -> 4. 2:00 Add and saute PCF meat. -> 5. 1:50 Add chao fan rice, LSS and carrots bits. Start quick and continuous stirring. -> 6. 1:00 Add fried rice premix and continuous fast stirring. -> 7. 0:30 TRANSFER Spicy Chao Fan Sauce from SS Bowl and Scrape. Resume quick and continuous stirring. -> 8. 0:20 ADD and MIX Kangkong. -> 9. 0:00 TURN OFF IW. TRANSFER Cooked Product to Amber Food Pan (Cooked Temp: At least 75°C). WASH wok used."),
-                TrainingModuleItem("Spicy Chao Fan 6 Orders Portioning", "Plain oil: 60g (3 scoop Ld 85) | Fresh egg: 2 pcs | Pork rice Meat: 170g | Chao fan Rice: 1200g | Light Soy sauce: 2 scoop tsp | Carrots bits: 30g (2 scoop Ld 85) | Fried rice premix: 14g | Spicy chao fan sauce: 100g (2 scoop 1.5 ladle) | Blanched kangkong: 60g"),
-                TrainingModuleItem("Spicy Chao Fan 6 Orders Cooking", "1. At Setting #20 (3:15) Preheat wok. -> 2. At 2:55 Setting #19 Lard with plain oil. -> 3. 2:45 Add and cook fresh egg. -> 4. 2:35 Add and saute PCF meat. -> 5. 2:20 Add chao fan rice, LSS and carrots bits. Fast stir. -> 6. 1:20 Add premix. -> 7. 0:40 Add Spicy Chao Fan Sauce. -> 8. 0:20 Add Kangkong. -> 9. 0:00 TURN OFF IW. Transfer to Amber Food Pan (Cooked Temp: At least 75°C). WASH wok used.")
+                TrainingModuleItem("Part I ETU", "1. Induction cooker | 2. Deeper Wok | 3. Short Order Range | 4. Hard Plastic turner | 5. Ld 85 | 6. Tablespoon | 7. Teaspoon | 8. Mixing Bowl | 9. Amber Food pan | 10. 10x7 food keeper | 11. Halo Portioning Cup"),
+                TrainingModuleItem("Part II Portioning", "Plain oil: 30g (3 scoop tbsp) | Fresh egg: 1 pc | Pork rice Meat: 85g | Chao fan Rice: 600g | Light Soy sauce: 1 scoop tsp | Carrots bits: 15g (1 scoop Ld 85) | Fried rice premix: 7g | Spicy chao fan sauce: 50g (1 scoop 1.5 ladle) | Blanched kangkong: 30g"),
+                TrainingModuleItem("Part III Procedure", "1. At Setting #20 (2:40) Pre heat wok."),
+                TrainingModuleItem("Part III Procedure", "2. At 2:20 Setting # 18 Lard with plain oil."),
+                TrainingModuleItem("Part III Procedure", "3. 2:10 Add and cooked fresh egg."),
+                TrainingModuleItem("Part III Procedure", "4. 2:00 Add and saute PCF meat."),
+                TrainingModuleItem("Part III Procedure", "5. 1:50 Add chao fan rice, LSS and carrots bits. Start quick and continous stirring."),
+                TrainingModuleItem("Part III Procedure", "6. 1 min add fried rice premix and continues fast stirring."),
+                TrainingModuleItem("Part III Procedure", "7. 30 secs, TRANSFER Spicy Chao Fan Sauce from SS Bowl and Scrape. Resume quick and continuous stirring."),
+                TrainingModuleItem("Part III Procedure", "8. 20 secs ADD and MIX Kangkong. Resume quick and continuous stirring."),
+                TrainingModuleItem("Part III Procedure", "9. 0:00 TURN OFF IW. TRANSFER Cooked Product to Amber Food Pan."),
+                TrainingModuleItem("Part III Procedure", "10. CHECK cooked temperature immediately (At least 75°C)."),
+                TrainingModuleItem("Part III Procedure", "11. WASH wok used for cooking Spicy Chao Fan.")
+            ),
+            passingThresholdPercent = 70
+        ),
+        TrainingModuleDefinition(
+            title = "Spicy Chao Fan (6 Orders)",
+            categoryName = "Spicy Chao Fan 6 Orders SOP",
+            items = listOf(
+                TrainingModuleItem("Part I ETU", "1. Induction cooker | 2. Deeper Wok | 3. Short Order Range | 4. Hard Plastic turner | 5. Ld 85 | 6. Tablespoon | 7. Teaspoon | 8. Mixing Bowl | 9. Amber Food pan | 10. 10x7 food keeper | 11. Halo Portioning Cup"),
+                TrainingModuleItem("Part II Portioning", "Plain oil: 60g (3 scoop Ld 85) | Fresh egg: 2 pcs | Pork rice Meat: 170g | Chao fan Rice: 1200g | Light Soy sauce: 2 scoop tsp | Carrots bits: 30g (2 scoop Ld 85) | Fried rice premix: 14g | Spicy chao fan sauce: 100g (2 scoop 1.5 ladle) | Blanched kangkong: 60g"),
+                TrainingModuleItem("Part III Procedure", "1. At Setting #20 (3:15) Pre heat wok."),
+                TrainingModuleItem("Part III Procedure", "2. At 2:55 Setting # 19 Lard with plain oil."),
+                TrainingModuleItem("Part III Procedure", "3. 2:45 Add and cooked fresh egg."),
+                TrainingModuleItem("Part III Procedure", "4. 2:35 Add and saute PCF meat."),
+                TrainingModuleItem("Part III Procedure", "5. 2:20 Add chao fan rice, LSS and carrots bits. Start quick and continous stirring."),
+                TrainingModuleItem("Part III Procedure", "6. 1:20 add fried rice premix and continues fast stirring."),
+                TrainingModuleItem("Part III Procedure", "7. 40 secs, TRANSFER Spicy Chao Fan Sauce from SS Bowl and Scrape. Resume quick and continuous stirring."),
+                TrainingModuleItem("Part III Procedure", "8. 20 secs ADD and MIX Kangkong. Resume quick and continuous stirring."),
+                TrainingModuleItem("Part III Procedure", "9. 0:00 TURN OFF IW. TRANSFER Cooked Product to Amber Food Pan."),
+                TrainingModuleItem("Part III Procedure", "10. CHECK cooked temperature immediately (At least 75°C)."),
+                TrainingModuleItem("Part III Procedure", "11. WASH wok used for cooking Spicy Chao Fan.")
+            ),
+            passingThresholdPercent = 70
+        ),
+        TrainingModuleDefinition(
+            title = "Spicy Chicken Chao Fan (3 Orders)",
+            categoryName = "Spicy Chicken Chao Fan SOP",
+            items = listOf(
+                TrainingModuleItem("Part I ETU", "1. Induction cooker | 2. Deeper Wok | 3. Short Order Range | 4. Hard Plastic turner | 5. Ld 85 | 6. Tablespoon | 7. Teaspoon | 8. Mixing Bowl | 9. Amber Food pan | 10. 10x7 food keeper | 11. Halo Portioning Cup"),
+                TrainingModuleItem("Part II Portioning", "Plain oil: 30g (3 scoop tbsp) | Fresh egg: 1 pc | Chicken rice Meat: 85g | Chao fan Rice: 600g | Light Soy sauce: 1 scoop tsp | Carrots bits: 15g (1 scoop Ld 85) | Fried rice premix: 7g | Spicy chao fan sauce: 50g | Blanched kangkong: 30g"),
+                TrainingModuleItem("Part III Procedure", "1. At Setting #20 (2:40) Pre heat wok."),
+                TrainingModuleItem("Part III Procedure", "2. At 2:20 Setting # 18 Lard with plain oil."),
+                TrainingModuleItem("Part III Procedure", "3. 2:10 Add and cooked fresh egg."),
+                TrainingModuleItem("Part III Procedure", "4. 2:00 Add and saute Chicken Meat."),
+                TrainingModuleItem("Part III Procedure", "5. 1:50 Add chao fan rice, LSS and carrots bits. Fast stirring."),
+                TrainingModuleItem("Part III Procedure", "6. 1:00 add fried rice premix and fast stirring."),
+                TrainingModuleItem("Part III Procedure", "7. 30 secs, TRANSFER Spicy Chao Fan Sauce from SS Bowl."),
+                TrainingModuleItem("Part III Procedure", "8. 20 secs ADD and MIX Kangkong."),
+                TrainingModuleItem("Part III Procedure", "9. 0:00 TURN OFF IW. Transfer to Amber Food Pan (Cooked Temp: At least 75°C). WASH wok used.")
+            ),
+            passingThresholdPercent = 70
+        ),
+        TrainingModuleDefinition(
+            title = "Egg Fried Rice (Eco Kitchen / Cooktek)",
+            categoryName = "Egg Fried Rice SOP",
+            items = listOf(
+                TrainingModuleItem("Portioning", "Plain oil: 2 scoops Ld 105 | Fresh Egg: 2 pcs | Chao Fan Rice: 600g | Fried Rice Premix: 9g | Spring Onion: 15g (1/9 x 4 clear food pan)"),
+                TrainingModuleItem("Eco Kitchen Gen 1", "1. Preheat wok @ Setting #20 (20s) -> 2. Lard oil @ Setting #18 (2:20) -> 3. Add & cook egg until formed @ 2:10 -> 4. Add rice & fast stir @ 2:00 -> 5. Add premix & fast stir @ 1:00 -> 6. Add spring onion @ 0:20 -> 7. Turn OFF IW @ 0:00 (Cooked Temp: At least 75°C)."),
+                TrainingModuleItem("Eco Kitchen Gen 2", "1. Preheat wok @ Setting #20 (20s) -> 2. Lard oil @ Setting #18 (2:20) -> 3. Add & cook egg until formed @ 2:10 -> 4. Add rice & fast stir @ 2:00 -> 5. Add premix & fast stir @ 1:00 -> 6. Add spring onion @ 0:20 -> 7. Turn OFF IW @ 0:00 (Cooked Temp: At least 75°C)."),
+                TrainingModuleItem("Cooktek", "1. Preheat wok @ Setting #20 (20s) -> 2. Lard oil @ Setting #18 (2:20) -> 3. Add & cook egg until formed @ 2:10 -> 4. Add rice & fast stir @ 2:00 -> 5. Add premix & fast stir @ 1:00 -> 6. Add spring onion @ 0:20 -> 7. Turn OFF IW @ 0:00 (Cooked Temp: At least 75°C).")
             ),
             passingThresholdPercent = 70
         )

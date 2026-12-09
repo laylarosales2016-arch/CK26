@@ -82,8 +82,11 @@ fun TrainingCertificationDialog(
 
     val isCertified = percentage1 >= currentModule.passingThresholdPercent || (showTake2 && percentage2 >= currentModule.passingThresholdPercent)
 
+    var isLoading by remember(selectedModuleIndex) { mutableStateOf(true) }
+
     // Load/Reset checklist when switching module tab or when records update
     LaunchedEffect(selectedModuleIndex, trainingRecords) {
+        isLoading = true
         val existing = trainingRecords.firstOrNull { it.moduleName == currentModule.title }
         if (existing != null) {
             checkedItems1stTake = existing.checkedItemsTake1.split(",").mapNotNull { it.trim().toIntOrNull() }.toSet()
@@ -105,6 +108,50 @@ fun TrainingCertificationDialog(
             remarks2ndTake = ""
             dateTake2 = LocalDate.now().toString()
             showTake2 = false
+        }
+        isLoading = false
+    }
+
+    // Auto-save evaluation instantly whenever user checks/edits any item
+    LaunchedEffect(
+        checkedItems1stTake,
+        checkedItems2ndTake,
+        remarks1stTake,
+        remarks2ndTake,
+        dateTake1,
+        dateTake2,
+        showTake2,
+        trainerName,
+        trainerPos,
+        startDate,
+        endDate
+    ) {
+        if (!isLoading) {
+            val recordToAutoSave = TrainingRecord(
+                employeeId = employee.employeeNo ?: employee.id,
+                employeeName = "${employee.firstName ?: ""} ${employee.lastName ?: ""}".trim(),
+                position = activeStation,
+                agency = employee.department,
+                dateHired = employee.dateHired,
+                trainingStartDate = startDate,
+                trainingEndDate = endDate,
+                trainerName = trainerName.ifBlank { "Validator / Trainer" },
+                trainerPosition = trainerPos,
+                moduleName = currentModule.title,
+                checkedItemsTake1 = checkedItems1stTake.joinToString(","),
+                scoreTake1 = score1,
+                totalItems = totalItems,
+                percentageTake1 = percentage1,
+                dateTake1 = dateTake1,
+                remarksTake1 = remarks1stTake.ifBlank { if (percentage1 >= currentModule.passingThresholdPercent) "PASSED" else "FAILED" },
+                checkedItemsTake2 = checkedItems2ndTake.joinToString(","),
+                scoreTake2 = score2,
+                percentageTake2 = percentage2,
+                dateTake2 = if (showTake2) dateTake2 else null,
+                remarksTake2 = if (showTake2) remarks2ndTake.ifBlank { if (percentage2 >= currentModule.passingThresholdPercent) "PASSED" else "FAILED" } else null,
+                isCertified = isCertified
+            )
+            viewModel.saveTrainingRecord(recordToAutoSave)
         }
     }
 
@@ -405,13 +452,21 @@ fun TrainingCertificationDialog(
                         verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
                         AssistChip(
-                            onClick = { checkedItems1stTake = (0 until totalItems).toSet() },
+                            onClick = {
+                                checkedItems1stTake = (0 until totalItems).toSet()
+                                if (remarks1stTake.isBlank() || remarks1stTake == "PASSED" || remarks1stTake == "FAILED") {
+                                    remarks1stTake = "DONE"
+                                }
+                            },
                             label = { Text("Check All (100%)", fontSize = 9.5.sp, fontWeight = FontWeight.Bold) },
                             leadingIcon = { Icon(Icons.Default.DoneAll, null, modifier = Modifier.size(14.dp), tint = Color(0xFF16A34A)) },
                             modifier = Modifier.height(28.dp)
                         )
                         AssistChip(
-                            onClick = { checkedItems1stTake = emptySet() },
+                            onClick = {
+                                checkedItems1stTake = emptySet()
+                                remarks1stTake = ""
+                            },
                             label = { Text("Clear 1st Take", fontSize = 9.5.sp) },
                             leadingIcon = { Icon(Icons.Default.Clear, null, modifier = Modifier.size(14.dp)) },
                             modifier = Modifier.height(28.dp)
@@ -419,13 +474,21 @@ fun TrainingCertificationDialog(
 
                         if (showTake2) {
                             AssistChip(
-                                onClick = { checkedItems2ndTake = (0 until totalItems).toSet() },
+                                onClick = {
+                                    checkedItems2ndTake = (0 until totalItems).toSet()
+                                    if (remarks2ndTake.isBlank() || remarks2ndTake == "PASSED" || remarks2ndTake == "FAILED") {
+                                        remarks2ndTake = "DONE"
+                                    }
+                                },
                                 label = { Text("Check All (2nd)", fontSize = 9.5.sp, fontWeight = FontWeight.Bold) },
                                 leadingIcon = { Icon(Icons.Default.DoneAll, null, modifier = Modifier.size(14.dp), tint = Color(0xFF0288D1)) },
                                 modifier = Modifier.height(28.dp)
                             )
                             AssistChip(
-                                onClick = { checkedItems2ndTake = emptySet() },
+                                onClick = {
+                                    checkedItems2ndTake = emptySet()
+                                    remarks2ndTake = ""
+                                },
                                 label = { Text("Clear 2nd Take", fontSize = 9.5.sp) },
                                 leadingIcon = { Icon(Icons.Default.Clear, null, modifier = Modifier.size(14.dp)) },
                                 modifier = Modifier.height(28.dp)
@@ -477,6 +540,11 @@ fun TrainingCertificationDialog(
                                 checked = isChecked1,
                                 onCheckedChange = {
                                     checkedItems1stTake = if (it) checkedItems1stTake + idx else checkedItems1stTake - idx
+                                    if (checkedItems1stTake.isNotEmpty() && (remarks1stTake.isBlank() || remarks1stTake == "PASSED" || remarks1stTake == "FAILED")) {
+                                        remarks1stTake = "DONE"
+                                    } else if (checkedItems1stTake.isEmpty()) {
+                                        remarks1stTake = ""
+                                    }
                                 },
                                 modifier = Modifier.width(60.dp)
                             )
@@ -485,6 +553,11 @@ fun TrainingCertificationDialog(
                                     checked = isChecked2,
                                     onCheckedChange = {
                                         checkedItems2ndTake = if (it) checkedItems2ndTake + idx else checkedItems2ndTake - idx
+                                        if (checkedItems2ndTake.isNotEmpty() && (remarks2ndTake.isBlank() || remarks2ndTake == "PASSED" || remarks2ndTake == "FAILED")) {
+                                            remarks2ndTake = "DONE"
+                                        } else if (checkedItems2ndTake.isEmpty()) {
+                                            remarks2ndTake = ""
+                                        }
                                     },
                                     modifier = Modifier.width(60.dp)
                                 )

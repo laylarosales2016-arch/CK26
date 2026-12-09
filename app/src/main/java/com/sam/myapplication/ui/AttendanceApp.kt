@@ -5328,7 +5328,7 @@ fun GlossyButton(
     Surface(
         onClick = onClick,
         modifier = modifier
-            .height(46.dp)
+            .height(44.dp)
             .border(
                 width = 1.dp,
                 brush = Brush.verticalGradient(
@@ -5337,9 +5337,9 @@ fun GlossyButton(
                         Color.White.copy(alpha = 0.15f)
                     )
                 ),
-                shape = RoundedCornerShape(14.dp)
+                shape = RoundedCornerShape(12.dp)
             ),
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(12.dp),
         color = Color.Transparent,
         shadowElevation = 6.dp
     ) {
@@ -5350,7 +5350,7 @@ fun GlossyButton(
                         colors = gradientColors
                     )
                 )
-                .padding(horizontal = 14.dp, vertical = 10.dp),
+                .padding(horizontal = 4.dp, vertical = 6.dp),
             contentAlignment = Alignment.Center
         ) {
             Row(
@@ -5360,16 +5360,17 @@ fun GlossyButton(
                 Icon(
                     icon,
                     contentDescription = null,
-                    modifier = Modifier.size(17.dp),
+                    modifier = Modifier.size(15.dp),
                     tint = contentColor
                 )
-                Spacer(Modifier.width(6.dp))
+                Spacer(Modifier.width(3.dp))
                 Text(
                     text = text,
                     fontWeight = FontWeight.Bold,
-                    fontSize = 12.sp,
+                    fontSize = 10.5.sp,
                     color = contentColor,
-                    maxLines = 1
+                    maxLines = 1,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
                 )
             }
         }
@@ -5377,79 +5378,74 @@ fun GlossyButton(
 }
 
                 if (loggedInEmployee?.id == (employee?.id ?: -1) || loggedInEmployee?.isAdmin == true) {
-                    LazyRow(
+                    Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 8.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         if (loggedInEmployee?.id == (employee?.id ?: -1)) {
-                            item {
-                                GlossyButton(
-                                    onClick = {
-                                        downloadAction = {
-                                            employee?.let {
-                                                viewModel.retrieveEmployeeData(it.employeeNo ?: "") { success ->
-                                                    if (success) imageRefreshKey = System.currentTimeMillis()
-                                                    scope.launch {
-                                                        snackbarHostState.showSnackbar(if (success) "Info retrieved from cloud" else "Retrieval failed")
-                                                    }
+                            GlossyButton(
+                                onClick = {
+                                    downloadAction = {
+                                        employee?.let {
+                                            viewModel.retrieveEmployeeData(it.employeeNo ?: "") { success ->
+                                                if (success) imageRefreshKey = System.currentTimeMillis()
+                                                scope.launch {
+                                                    snackbarHostState.showSnackbar(if (success) "Info retrieved from cloud" else "Retrieval failed")
                                                 }
                                             }
                                         }
-                                        showDownloadWarning = true
-                                    },
-                                    icon = Icons.Default.Sync,
-                                    text = "Retrieve",
-                                    gradientColors = listOf(Color(0xFF06B6D4), Color(0xFF0891B2))
-                                )
-                            }
+                                    }
+                                    showDownloadWarning = true
+                                },
+                                icon = Icons.Default.Sync,
+                                text = "Retrieve",
+                                gradientColors = listOf(Color(0xFF06B6D4), Color(0xFF0891B2)),
+                                modifier = Modifier.weight(1f)
+                            )
                         }
 
                         if (loggedInEmployee?.id == employeeId || loggedInEmployee?.isAdmin == true) {
-                            item {
-                                GlossyButton(
-                                    onClick = { onPayslip(employeeId) },
-                                    icon = Icons.Default.Description,
-                                    text = "Payslip",
-                                    gradientColors = listOf(Color(0xFFFFC107), Color(0xFFFFA000)),
-                                    contentColor = Color(0xFF371B00)
-                                )
-                            }
+                            GlossyButton(
+                                onClick = { onPayslip(employeeId) },
+                                icon = Icons.Default.Description,
+                                text = "Payslip",
+                                gradientColors = listOf(Color(0xFFFFC107), Color(0xFFFFA000)),
+                                contentColor = Color(0xFF371B00),
+                                modifier = Modifier.weight(1f)
+                            )
                         }
 
                         if (loggedInEmployee?.id == employeeId || loggedInEmployee?.isAdmin == true) {
-                            item {
-                                GlossyButton(
-                                    onClick = { showAppraisalHistory = true },
-                                    icon = Icons.Default.Assignment,
-                                    text = "Performance Appraisal",
-                                    gradientColors = listOf(Color(0xFF818CF8), Color(0xFF4338CA))
-                                )
-                            }
+                            GlossyButton(
+                                onClick = { showAppraisalHistory = true },
+                                icon = Icons.Default.Assignment,
+                                text = "Appraisal",
+                                gradientColors = listOf(Color(0xFF818CF8), Color(0xFF4338CA)),
+                                modifier = Modifier.weight(1.1f)
+                            )
                         }
 
                         if (loggedInEmployee?.id == employeeId || loggedInEmployee?.isAdmin == true) {
-                            item {
-                                GlossyButton(
-                                    onClick = { showEmployeeIRManager = true },
-                                    icon = Icons.Default.Info,
-                                    text = "Incident Report (IR)",
-                                    gradientColors = listOf(Color(0xFFF87171), Color(0xFFB91C1C))
-                                )
-                            }
+                            GlossyButton(
+                                onClick = { showEmployeeIRManager = true },
+                                icon = Icons.Default.Info,
+                                text = "IR Form",
+                                gradientColors = listOf(Color(0xFFF87171), Color(0xFFB91C1C)),
+                                modifier = Modifier.weight(1f)
+                            )
                         }
 
                         if (loggedInEmployee?.isAdmin == false) {
-                            item {
-                                GlossyButton(
-                                    onClick = { showRequestDialog = true },
-                                    icon = Icons.Default.Add,
-                                    text = "Request",
-                                    gradientColors = listOf(Color(0xFF34D399), Color(0xFF047857))
-                                )
-                            }
+                            GlossyButton(
+                                onClick = { showRequestDialog = true },
+                                icon = Icons.Default.Add,
+                                text = "Request",
+                                gradientColors = listOf(Color(0xFF34D399), Color(0xFF047857)),
+                                modifier = Modifier.weight(1f)
+                            )
                         }
                     }
                 }
@@ -12190,30 +12186,68 @@ fun EmployeeIRManagerDialog(
                                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                             OutlinedButton(
                                                 onClick = {
-                                                    // Find scheduled team leader for that date
-                                                    val leaderKeywords = listOf("team leader", "tl", "so", "manager", "assistant manager", "supervisor", "mod")
                                                     val incDate = report.incidentDate.ifBlank { report.date }
+                                                    val empNo = employee.employeeNo ?: employee.id
+
+                                                    // Look up employee's assigned shift time for that date from allSchedules
+                                                    val empSched = allSchedules.find { (it.employeeId == employee.id || it.employeeId == empNo) && it.date == incDate }
+                                                    val rawTime = report.incidentTime
+                                                    val actualShiftTime = if (!rawTime.isNullOrBlank() && !rawTime.lowercase().contains("min")) {
+                                                        rawTime
+                                                    } else if (empSched != null && !empSched.scheduleText.isNullOrBlank() && !empSched.scheduleText!!.lowercase().contains("min")) {
+                                                        empSched.scheduleText!!
+                                                    } else {
+                                                        "08:00 AM - 05:00 PM"
+                                                    }
+
+                                                    val offenderEmpNo = (employee.employeeNo ?: employee.id).trim().lowercase()
+                                                    val offenderFullName = "${employee.firstName ?: ""} ${employee.lastName ?: ""}".trim().lowercase()
+
+                                                    // Find scheduled team leader for that date (excluding the offender)
+                                                    val leaderKeywords = listOf("team leader", "tl")
                                                     val dayScheds = allSchedules.filter { it.date == incDate }
-                                                    var witnessName = "Store Manager / MOD"
-                                                    var witnessPos = "Superior / MOD"
+                                                    var witnessName = ""
+                                                    var witnessPos = "Team Leader"
 
                                                     for (s in dayScheds) {
                                                         val emp = allEmployees.find { (it.employeeNo ?: it.id) == s.employeeId }
                                                         if (emp != null) {
-                                                            val pos = (emp.position ?: s.position ?: "").lowercase()
-                                                            val txt = (s.scheduleText ?: s.tag ?: "").lowercase()
-                                                            val isOff = txt.contains("rd") || txt.contains("off") || txt.contains("absent")
-                                                            if (!isOff && leaderKeywords.any { pos.contains(it) }) {
-                                                                witnessName = "${emp.firstName ?: ""} ${emp.lastName ?: ""}".trim()
-                                                                witnessPos = emp.position ?: s.position ?: "Team Leader"
-                                                                break
+                                                            val empNoClean = (emp.employeeNo ?: emp.id).trim().lowercase()
+                                                            val empNameClean = "${emp.firstName ?: ""} ${emp.lastName ?: ""}".trim().lowercase()
+                                                            val isSamePerson = empNoClean == offenderEmpNo || empNameClean == offenderFullName || (offenderFullName.isNotBlank() && (offenderFullName.contains(empNameClean) || empNameClean.contains(offenderFullName)))
+
+                                                            if (!isSamePerson) {
+                                                                val pos = (emp.position ?: s.position ?: "").lowercase()
+                                                                val txt = (s.scheduleText ?: s.tag ?: "").lowercase()
+                                                                val isOff = txt.contains("rd") || txt.contains("off") || txt.contains("absent")
+                                                                if (!isOff && leaderKeywords.any { pos.contains(it) }) {
+                                                                    witnessName = "${emp.firstName ?: ""} ${emp.lastName ?: ""}".trim()
+                                                                    witnessPos = "Team Leader"
+                                                                    break
+                                                                }
                                                             }
                                                         }
                                                     }
+                                                    if (witnessName.isBlank()) {
+                                                        val tl = allEmployees.find { emp ->
+                                                            val empNoClean = (emp.employeeNo ?: emp.id).trim().lowercase()
+                                                            val empNameClean = "${emp.firstName ?: ""} ${emp.lastName ?: ""}".trim().lowercase()
+                                                            val isSamePerson = empNoClean == offenderEmpNo || empNameClean == offenderFullName || (offenderFullName.isNotBlank() && (offenderFullName.contains(empNameClean) || empNameClean.contains(offenderFullName)))
+                                                            val pos = (emp.position ?: "").lowercase()
+                                                            !isSamePerson && leaderKeywords.any { k -> pos.contains(k) } && emp.isResigned != true
+                                                        }
+                                                        if (tl != null) {
+                                                            witnessName = "${tl.firstName ?: ""} ${tl.lastName ?: ""}".trim()
+                                                            witnessPos = "Team Leader"
+                                                        }
+                                                    }
+
+                                                    val reportToPrint = report.copy(incidentTime = actualShiftTime)
+
                                                     com.sam.myapplication.util.IncidentReportPdfPrinter.printOfficialIRForm(
                                                         context,
                                                         employee,
-                                                        report,
+                                                        reportToPrint,
                                                         witnessName,
                                                         witnessPos
                                                     )
