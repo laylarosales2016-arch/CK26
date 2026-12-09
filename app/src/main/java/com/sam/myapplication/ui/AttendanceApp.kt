@@ -5377,77 +5377,80 @@ fun GlossyButton(
 }
 
                 if (loggedInEmployee?.id == (employee?.id ?: -1) || loggedInEmployee?.isAdmin == true) {
-                    FlowRow(
+                    LazyRow(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 16.dp, vertical = 8.dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
                         if (loggedInEmployee?.id == (employee?.id ?: -1)) {
-                            GlossyButton(
-                                onClick = {
-                                    downloadAction = {
-                                        employee?.let {
-                                            viewModel.retrieveEmployeeData(it.employeeNo ?: "") { success ->
-                                                if (success) imageRefreshKey = System.currentTimeMillis()
-                                                scope.launch {
-                                                    snackbarHostState.showSnackbar(if (success) "Info retrieved from cloud" else "Retrieval failed")
+                            item {
+                                GlossyButton(
+                                    onClick = {
+                                        downloadAction = {
+                                            employee?.let {
+                                                viewModel.retrieveEmployeeData(it.employeeNo ?: "") { success ->
+                                                    if (success) imageRefreshKey = System.currentTimeMillis()
+                                                    scope.launch {
+                                                        snackbarHostState.showSnackbar(if (success) "Info retrieved from cloud" else "Retrieval failed")
+                                                    }
                                                 }
                                             }
                                         }
-                                    }
-                                    showDownloadWarning = true
-                                },
-                                icon = Icons.Default.Sync,
-                                text = "Retrieve",
-                                gradientColors = listOf(Color(0xFF06B6D4), Color(0xFF0891B2))
-                            )
+                                        showDownloadWarning = true
+                                    },
+                                    icon = Icons.Default.Sync,
+                                    text = "Retrieve",
+                                    gradientColors = listOf(Color(0xFF06B6D4), Color(0xFF0891B2))
+                                )
+                            }
                         }
 
                         if (loggedInEmployee?.id == employeeId || loggedInEmployee?.isAdmin == true) {
-                            GlossyButton(
-                                onClick = { onPayslip(employeeId) },
-                                icon = Icons.Default.Description,
-                                text = "Payslip",
-                                gradientColors = listOf(Color(0xFFFFC107), Color(0xFFFFA000)),
-                                contentColor = Color(0xFF371B00)
-                            )
+                            item {
+                                GlossyButton(
+                                    onClick = { onPayslip(employeeId) },
+                                    icon = Icons.Default.Description,
+                                    text = "Payslip",
+                                    gradientColors = listOf(Color(0xFFFFC107), Color(0xFFFFA000)),
+                                    contentColor = Color(0xFF371B00)
+                                )
+                            }
                         }
 
                         if (loggedInEmployee?.id == employeeId || loggedInEmployee?.isAdmin == true) {
-                            GlossyButton(
-                                onClick = { showAppraisalHistory = true },
-                                icon = Icons.Default.Assignment,
-                                text = "Performance Appraisal",
-                                gradientColors = listOf(Color(0xFF818CF8), Color(0xFF4338CA))
-                            )
+                            item {
+                                GlossyButton(
+                                    onClick = { showAppraisalHistory = true },
+                                    icon = Icons.Default.Assignment,
+                                    text = "Performance Appraisal",
+                                    gradientColors = listOf(Color(0xFF818CF8), Color(0xFF4338CA))
+                                )
+                            }
                         }
 
                         if (loggedInEmployee?.id == employeeId || loggedInEmployee?.isAdmin == true) {
-                            GlossyButton(
-                                onClick = { showEmployeeIRManager = true },
-                                icon = Icons.Default.Info,
-                                text = "Incident Report (IR)",
-                                gradientColors = listOf(Color(0xFFF87171), Color(0xFFB91C1C))
-                            )
+                            item {
+                                GlossyButton(
+                                    onClick = { showEmployeeIRManager = true },
+                                    icon = Icons.Default.Info,
+                                    text = "Incident Report (IR)",
+                                    gradientColors = listOf(Color(0xFFF87171), Color(0xFFB91C1C))
+                                )
+                            }
                         }
 
                         if (loggedInEmployee?.isAdmin == false) {
-                            GlossyButton(
-                                onClick = { showRequestDialog = true },
-                                icon = Icons.Default.Add,
-                                text = "Request",
-                                gradientColors = listOf(Color(0xFF34D399), Color(0xFF047857))
-                            )
+                            item {
+                                GlossyButton(
+                                    onClick = { showRequestDialog = true },
+                                    icon = Icons.Default.Add,
+                                    text = "Request",
+                                    gradientColors = listOf(Color(0xFF34D399), Color(0xFF047857))
+                                )
+                            }
                         }
-
-                        GlossyButton(
-                            onClick = { isEditMode = !isEditMode },
-                            icon = if (isEditMode) Icons.Default.Close else Icons.Default.Edit,
-                            text = if (isEditMode) "Done" else "Profile",
-                            gradientColors = if (isEditMode) listOf(Color(0xFFF43F5E), Color(0xFFBE123C)) else listOf(Color(0xFF64748B), Color(0xFF1E293B))
-                        )
                     }
                 }
 
