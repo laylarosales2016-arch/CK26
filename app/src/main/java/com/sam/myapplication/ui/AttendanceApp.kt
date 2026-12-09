@@ -5316,6 +5316,66 @@ fun EmployeeDetailScreen(
                     }
                 }
 
+@Composable
+fun GlossyButton(
+    onClick: () -> Unit,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    text: String,
+    gradientColors: List<Color>,
+    contentColor: Color = Color.White,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        onClick = onClick,
+        modifier = modifier
+            .height(46.dp)
+            .border(
+                width = 1.dp,
+                brush = Brush.verticalGradient(
+                    colors = listOf(
+                        Color.White.copy(alpha = 0.6f),
+                        Color.White.copy(alpha = 0.15f)
+                    )
+                ),
+                shape = RoundedCornerShape(14.dp)
+            ),
+        shape = RoundedCornerShape(14.dp),
+        color = Color.Transparent,
+        shadowElevation = 6.dp
+    ) {
+        Box(
+            modifier = Modifier
+                .background(
+                    brush = Brush.verticalGradient(
+                        colors = gradientColors
+                    )
+                )
+                .padding(horizontal = 14.dp, vertical = 10.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.Center
+            ) {
+                Icon(
+                    icon,
+                    contentDescription = null,
+                    modifier = Modifier.size(17.dp),
+                    tint = contentColor
+                )
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    text = text,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 12.sp,
+                    color = contentColor,
+                    maxLines = 1
+                )
+            }
+        }
+    }
+}
+
                 if (loggedInEmployee?.id == (employee?.id ?: -1) || loggedInEmployee?.isAdmin == true) {
                     FlowRow(
                         modifier = Modifier
@@ -5325,7 +5385,7 @@ fun EmployeeDetailScreen(
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         if (loggedInEmployee?.id == (employee?.id ?: -1)) {
-                            Button(
+                            GlossyButton(
                                 onClick = {
                                     downloadAction = {
                                         employee?.let {
@@ -5339,97 +5399,55 @@ fun EmployeeDetailScreen(
                                     }
                                     showDownloadWarning = true
                                 },
-                                modifier = Modifier.height(48.dp),
-                                shape = MaterialTheme.shapes.medium,
-                                contentPadding = PaddingValues(horizontal = 12.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.secondary)
-                            ) {
-                                Icon(Icons.Default.Sync, null, modifier = Modifier.size(16.dp))
-                                Spacer(Modifier.width(4.dp))
-                                Text("Retrieve", style = MaterialTheme.typography.labelSmall, maxLines = 1)
-                            }
+                                icon = Icons.Default.Sync,
+                                text = "Retrieve",
+                                gradientColors = listOf(Color(0xFF06B6D4), Color(0xFF0891B2))
+                            )
                         }
 
                         if (loggedInEmployee?.id == employeeId || loggedInEmployee?.isAdmin == true) {
-                            Button(
+                            GlossyButton(
                                 onClick = { onPayslip(employeeId) },
-                                modifier = Modifier.height(48.dp),
-                                shape = MaterialTheme.shapes.medium,
-                                contentPadding = PaddingValues(horizontal = 12.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.tertiary)
-                            ) {
-                                Icon(Icons.Default.Description, null, modifier = Modifier.size(16.dp))
-                                Spacer(Modifier.width(4.dp))
-                                Text("Payslip", style = MaterialTheme.typography.labelSmall, maxLines = 1)
-                            }
+                                icon = Icons.Default.Description,
+                                text = "Payslip",
+                                gradientColors = listOf(Color(0xFFFFC107), Color(0xFFFFA000)),
+                                contentColor = Color(0xFF371B00)
+                            )
                         }
 
                         if (loggedInEmployee?.id == employeeId || loggedInEmployee?.isAdmin == true) {
-                            Button(
+                            GlossyButton(
                                 onClick = { showAppraisalHistory = true },
-                                modifier = Modifier.height(48.dp),
-                                shape = MaterialTheme.shapes.medium,
-                                contentPadding = PaddingValues(horizontal = 12.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
-                            ) {
-                                Icon(Icons.Default.Assignment, null, modifier = Modifier.size(16.dp))
-                                Spacer(Modifier.width(4.dp))
-                                Text("Performance Appraisal", style = MaterialTheme.typography.labelSmall, maxLines = 1)
-                            }
+                                icon = Icons.Default.Assignment,
+                                text = "Performance Appraisal",
+                                gradientColors = listOf(Color(0xFF818CF8), Color(0xFF4338CA))
+                            )
                         }
 
                         if (loggedInEmployee?.id == employeeId || loggedInEmployee?.isAdmin == true) {
-                            Button(
-                                onClick = { targetTrainingEmployee = employee },
-                                modifier = Modifier.height(48.dp),
-                                shape = MaterialTheme.shapes.medium,
-                                contentPadding = PaddingValues(horizontal = 12.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFCC0000))
-                            ) {
-                                Icon(Icons.Default.School, null, modifier = Modifier.size(16.dp))
-                                Spacer(Modifier.width(4.dp))
-                                Text("Training & Certification (TKS)", style = MaterialTheme.typography.labelSmall, maxLines = 1)
-                            }
-                        }
-
-                        if (loggedInEmployee?.id == employeeId || loggedInEmployee?.isAdmin == true) {
-                            Button(
+                            GlossyButton(
                                 onClick = { showEmployeeIRManager = true },
-                                modifier = Modifier.height(48.dp),
-                                shape = MaterialTheme.shapes.medium,
-                                contentPadding = PaddingValues(horizontal = 12.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFD32F2F))
-                            ) {
-                                Icon(Icons.Default.Info, null, modifier = Modifier.size(16.dp))
-                                Spacer(Modifier.width(4.dp))
-                                Text("Incident Report (IR)", style = MaterialTheme.typography.labelSmall, maxLines = 1)
-                            }
+                                icon = Icons.Default.Info,
+                                text = "Incident Report (IR)",
+                                gradientColors = listOf(Color(0xFFF87171), Color(0xFFB91C1C))
+                            )
                         }
 
                         if (loggedInEmployee?.isAdmin == false) {
-                            Button(
+                            GlossyButton(
                                 onClick = { showRequestDialog = true },
-                                modifier = Modifier.height(48.dp),
-                                shape = MaterialTheme.shapes.medium,
-                                contentPadding = PaddingValues(horizontal = 12.dp)
-                            ) {
-                                Icon(Icons.Default.Add, null, modifier = Modifier.size(16.dp))
-                                Spacer(Modifier.width(4.dp))
-                                Text("Request", style = MaterialTheme.typography.labelSmall, maxLines = 1)
-                            }
+                                icon = Icons.Default.Add,
+                                text = "Request",
+                                gradientColors = listOf(Color(0xFF34D399), Color(0xFF047857))
+                            )
                         }
-                        
-                        OutlinedButton(
+
+                        GlossyButton(
                             onClick = { isEditMode = !isEditMode },
-                            modifier = Modifier.height(48.dp),
-                            shape = MaterialTheme.shapes.medium,
-                            contentPadding = PaddingValues(horizontal = 12.dp),
-                            colors = if (isEditMode) ButtonDefaults.outlinedButtonColors(containerColor = MaterialTheme.colorScheme.secondaryContainer) else ButtonDefaults.outlinedButtonColors()
-                        ) {
-                            Icon(if (isEditMode) Icons.Default.Close else Icons.Default.Edit, null, modifier = Modifier.size(16.dp))
-                            Spacer(Modifier.width(4.dp))
-                            Text(if (isEditMode) "Done" else "Profile", style = MaterialTheme.typography.labelSmall, maxLines = 1)
-                        }
+                            icon = if (isEditMode) Icons.Default.Close else Icons.Default.Edit,
+                            text = if (isEditMode) "Done" else "Profile",
+                            gradientColors = if (isEditMode) listOf(Color(0xFFF43F5E), Color(0xFFBE123C)) else listOf(Color(0xFF64748B), Color(0xFF1E293B))
+                        )
                     }
                 }
 
