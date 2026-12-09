@@ -1104,6 +1104,9 @@ object CashierTrainingData {
         if (clean.contains("halo") || clean.contains("milksha") || clean.contains("soda") || clean.contains("beverage") || clean.contains("dessert")) {
             return haloHaloModules
         }
+        if (clean.contains("buzzer") || clean.contains("busser") || clean.contains("bussing") || clean == "bz") {
+            return buzzerModules
+        }
 
         val title = stationName?.trim()?.ifBlank { "Station" } ?: "Station"
         return listOf(

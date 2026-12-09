@@ -54,13 +54,11 @@ fun TrainingCertificationDialog(
     var trainerDropdownExpanded by remember { mutableStateOf(false) }
 
     val eligibleTrainers = remember(allEmployees) {
-        val trainerKeywords = listOf("team leader", "tl", "so", "manager", "assistant manager", "supervisor", "mod", "administrator")
-        val filtered = allEmployees.filter { emp ->
+        val allowedKeywords = listOf("team leader", "tl", "so", "senior crew", "shift officer")
+        allEmployees.filter { emp ->
             val pos = (emp.position ?: "").lowercase()
-            trainerKeywords.any { pos.contains(it) }
+            emp.isResigned != true && allowedKeywords.any { pos.contains(it) }
         }.sortedBy { it.firstName }
-
-        if (filtered.isNotEmpty()) filtered else allEmployees.filter { (it.position ?: "").lowercase() != "excrew" }
     }
     var startDate by remember { mutableStateOf(LocalDate.now().toString()) }
     var endDate by remember { mutableStateOf(LocalDate.now().toString()) }
@@ -253,7 +251,7 @@ fun TrainingCertificationDialog(
                                     trainerName = it
                                     trainerDropdownExpanded = true
                                 },
-                                label = { Text("Trainer (TL / SO / Manager)", fontSize = 10.sp) },
+                                label = { Text("Trainer (TL / SO)", fontSize = 10.sp) },
                                 modifier = Modifier.fillMaxWidth().height(52.dp),
                                 singleLine = true,
                                 trailingIcon = {
@@ -271,7 +269,7 @@ fun TrainingCertificationDialog(
                             ) {
                                 if (eligibleTrainers.isEmpty()) {
                                     DropdownMenuItem(
-                                        text = { Text("No Team Leader, SO, or Manager found", fontSize = 11.sp, color = Color.Gray) },
+                                        text = { Text("No Team Leader or SO found", fontSize = 11.sp, color = Color.Gray) },
                                         onClick = { trainerDropdownExpanded = false }
                                     )
                                 } else {
