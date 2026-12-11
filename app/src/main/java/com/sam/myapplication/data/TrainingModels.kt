@@ -1730,6 +1730,72 @@ object CashierTrainingData {
                 TrainingModuleItem("SSP Garnishing", "0.933333333333333")
             ),
             passingThresholdPercent = 70
+        ),
+        TrainingModuleDefinition(
+            title = "Seafood Chao Fan (3 Orders)",
+            categoryName = "SO - Seafood Chao Fan 3 Orders",
+            items = listOf(
+                TrainingModuleItem("I. Portioning Table for 3 Orders", "Plain oil: 2 scoops Ld 105"),
+                TrainingModuleItem("I. Portioning Table for 3 Orders", "Fresh egg: 1 pc"),
+                TrainingModuleItem("I. Portioning Table for 3 Orders", "Chao fan rice: 600 grams"),
+                TrainingModuleItem("I. Portioning Table for 3 Orders", "Chinese bagoong: 1 tsp"),
+                TrainingModuleItem("I. Portioning Table for 3 Orders", "Seafood premix: 1 tbsp"),
+                TrainingModuleItem("I. Portioning Table for 3 Orders", "Cabbage: 45 grams"),
+                TrainingModuleItem("I. Portioning Table for 3 Orders", "Crab Stick: 15 pcs"),
+                TrainingModuleItem("I. Portioning Table for 3 Orders", "Spring Onion: 12 grams"),
+                TrainingModuleItem("II. Cooking Procedure", "1. Prepare seafood chao fan ingredients"),
+                TrainingModuleItem("II. Cooking Procedure", "2. 2 min and 10 sec, preheat wok for 20 secs."),
+                TrainingModuleItem("II. Cooking Procedure", "3. 1 min and 50 sec, lard with plain oil"),
+                TrainingModuleItem("II. Cooking Procedure", "4. 1 min and 45 sec, Add and cook egg"),
+                TrainingModuleItem("II. Cooking Procedure", "5. 1 min and 35 sec, Add chao fan rice with Chinese bagoong, start quick and continuous stirring."),
+                TrainingModuleItem("II. Cooking Procedure", "6. 1 min, add seafood premix and resume quick and continuous stirring."),
+                TrainingModuleItem("II. Cooking Procedure", "7. 45 sec, Add Cabbage and crabstick, resume quick and continuous stirring."),
+                TrainingModuleItem("II. Cooking Procedure", "8. 20 sec, add and mix spring onion, resume quick and continuous stirring."),
+                TrainingModuleItem("II. Cooking Procedure", "9. 00 Turn off setting Induction wok and transfer to amber food pan"),
+                TrainingModuleItem("II. Cooking Procedure", "10. Check cooked temperature: Atleast 75Â°C")
+            ),
+            passingThresholdPercent = 70
+        ),
+        TrainingModuleDefinition(
+            title = "Seafood Chao Fan (6 Orders)",
+            categoryName = "SO - Seafood Chao Fan 6 Orders",
+            items = listOf(
+                TrainingModuleItem("I. Portioning Table for 6 Orders", "Plain oil: 4 scoops Ld 105"),
+                TrainingModuleItem("I. Portioning Table for 6 Orders", "Fresh egg: 2 pcs"),
+                TrainingModuleItem("I. Portioning Table for 6 Orders", "Chao fan rice: 1200 grams"),
+                TrainingModuleItem("I. Portioning Table for 6 Orders", "Chinese bagoong: 2 tsp"),
+                TrainingModuleItem("I. Portioning Table for 6 Orders", "Seafood premix: 2 tbsp"),
+                TrainingModuleItem("I. Portioning Table for 6 Orders", "Cabbage: 90 grams"),
+                TrainingModuleItem("I. Portioning Table for 6 Orders", "Crab Stick: 30 pcs"),
+                TrainingModuleItem("I. Portioning Table for 6 Orders", "Spring Onion: 24 grams"),
+                TrainingModuleItem("II. Cooking Procedure", "1. Prepare seafood chao fan ingredients"),
+                TrainingModuleItem("II. Cooking Procedure", "2. 2 mins and 55 sec preheat wok for 20 secs."),
+                TrainingModuleItem("II. Cooking Procedure", "3. 2 mins and 35 sec, lard with plain oil"),
+                TrainingModuleItem("II. Cooking Procedure", "4. 2 mins and 25 sec, add and cooked egg"),
+                TrainingModuleItem("II. Cooking Procedure", "5. 2 mins and 15 sec, add chao fan rice with Chinese bagoong and start quick and continuous stirring."),
+                TrainingModuleItem("II. Cooking Procedure", "6. 1 min and 20 sec, add seafood premix and resume quick and continuous stirring."),
+                TrainingModuleItem("II. Cooking Procedure", "7. 1 min, Add Cabbage and crabstick, resume quick and continuous stirring."),
+                TrainingModuleItem("II. Cooking Procedure", "8. 20 sec, add and mix spring onion, resume quick and continuous stirring."),
+                TrainingModuleItem("II. Cooking Procedure", "9. 00 Turn off setting Induction wok and transfer to amber food pan"),
+                TrainingModuleItem("II. Cooking Procedure", "10. Check cooked temperature: Atleast 75Â°C")
+            ),
+            passingThresholdPercent = 70
+        ),
+        TrainingModuleDefinition(
+            title = "Stir Frying Procedure of Taiwan Pechay",
+            categoryName = "SO - Taiwan Pechay",
+            items = listOf(
+                TrainingModuleItem("Stir Frying Procedure of Taiwan Pechay", "1. Prepare tools and utensils."),
+                TrainingModuleItem("Stir Frying Procedure of Taiwan Pechay", "2. Add 1 scoop 1/8 tsp of fried rice mix in the blanched bokchoy pechay"),
+                TrainingModuleItem("Stir Frying Procedure of Taiwan Pechay", "3. Set timer to 1 min."),
+                TrainingModuleItem("Stir Frying Procedure of Taiwan Pechay", "4. Turn on induction cooker to setting #10."),
+                TrainingModuleItem("Stir Frying Procedure of Taiwan Pechay", "5. When timer reads to 50 secs, add 1 scoop Â½ tsp plain oil."),
+                TrainingModuleItem("Stir Frying Procedure of Taiwan Pechay", "6. At 45 secs, add Â½ tsp minced garlic and saute for 10 secs."),
+                TrainingModuleItem("Stir Frying Procedure of Taiwan Pechay", "7. At 35 secs, add blanched bokchoy and saute continuously."),
+                TrainingModuleItem("Stir Frying Procedure of Taiwan Pechay", "8. When timer rings, turn off induction cooker and transfer stir fried bokchoy in a side dish plate ready to assemble."),
+                TrainingModuleItem("Stir Frying Procedure of Taiwan Pechay", "Cooked temperature: Atleast 60Â°C (140Â°F)")
+            ),
+            passingThresholdPercent = 70
         )
     )
 
