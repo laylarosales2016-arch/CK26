@@ -1140,6 +1140,62 @@ object CashierTrainingData {
                 TrainingModuleItem("Preparation Procedure of Leafy with roots (leeks)", "4. Secondary Shelf date transfer + 24 hours")
             ),
             passingThresholdPercent = 70
+        ),
+        TrainingModuleDefinition(
+            title = "Blanching of Wonton Balls",
+            categoryName = "Noodles - Blanching Wonton Balls",
+            items = listOf(
+                TrainingModuleItem("Frying and staging of Wonton Balls", "1. Get properly thawed wonton balls in chiller (Thawing time: 4 hours, Internal Temp: 0 - 4Â°C)."),
+                TrainingModuleItem("Frying and staging of Wonton Balls", "2. Place required quantity in noodle basket and blanched in noodle boiler (Max 9 pcs per basket)."),
+                TrainingModuleItem("Frying and staging of Wonton Balls", "3. Blanched for 2 minutes."),
+                TrainingModuleItem("Frying and staging of Wonton Balls", "4. When timer rings lift and drain."),
+                TrainingModuleItem("Frying and staging of Wonton Balls", "5. Transfer in 1/6x4 clear food pan. Add Â½ tsp of plain oil and stir (Staging time: 15 minutes)."),
+                TrainingModuleItem("Frying and staging of Wonton Balls", "6. Re blanching time is 35 secs.")
+            ),
+            passingThresholdPercent = 70
+        ),
+        TrainingModuleDefinition(
+            title = "Assembly Procedure of Blanched Wonton Balls",
+            categoryName = "Noodles - Assembly Wonton Balls",
+            items = listOf(
+                TrainingModuleItem("I. Dine In", "1. Get required wares."),
+                TrainingModuleItem("I. Dine In", "2. Get required blanched wonton balls and place inside dish plate."),
+                TrainingModuleItem("I. Dine In", "3. Scoop spicy sauce and transfer to designated wares."),
+                TrainingModuleItem("I. Dine In", "4. Top with chopped spring onions and serve immediately (Serving temp: at least 50Â°C)."),
+                TrainingModuleItem("II. Take Out", "1. Get 260 cc bowl."),
+                TrainingModuleItem("II. Take Out", "2. Get required blanched wonton balls and place in 260 cc bowl."),
+                TrainingModuleItem("II. Take Out", "3. Scoop spicy sauce using ld 85 and place in the wonton balls."),
+                TrainingModuleItem("II. Take Out", "4. Add Â¼ tsp spring onion and serve immediately (Serving temp: at least 45Â°C).")
+            ),
+            passingThresholdPercent = 70
+        ),
+        TrainingModuleDefinition(
+            title = "Steaming of Sioplets",
+            categoryName = "Noodles - Steaming Sioplets",
+            items = listOf(
+                TrainingModuleItem("STEAMING OF SIOPLETS", "1. Prepare TNU needed."),
+                TrainingModuleItem("STEAMING OF SIOPLETS", "2. Get frozen sioplet and transfer in chiller. Thaw for 5 hours (Stocking height: 5 packs, Secondary shelf life: 24 hours)."),
+                TrainingModuleItem("STEAMING OF SIOPLETS", "3. Open thawed sioplets and arrange in dimsum rack. Make sure steamer is at steaming mode (Min 8 packs, Max 16 packs)."),
+                TrainingModuleItem("STEAMING OF SIOPLETS", "4. Set timer for 10 minutes. Load siopao rack in steamer and start timer."),
+                TrainingModuleItem("STEAMING OF SIOPLETS", "5. When timer rings, remove sioplets from steamer and carefully remove siopao liners."),
+                TrainingModuleItem("STEAMING OF SIOPLETS", "6. Transfer in pao cabinet (Staging time without liner: 2 hours)."),
+                TrainingModuleItem("STEAMING OF SIOPLETS", "7. Ready for toasting.")
+            ),
+            passingThresholdPercent = 70
+        ),
+        TrainingModuleDefinition(
+            title = "Steaming of Choco Pao",
+            categoryName = "Noodles - Steaming Choco Pao",
+            items = listOf(
+                TrainingModuleItem("STEAMING OF CHOCO PAO", "1. Prepare TNU needed."),
+                TrainingModuleItem("STEAMING OF CHOCO PAO", "2. Get thawed choco pao from chiller. Thaw for 5 hours with a temperature of 2 to 4Â°C."),
+                TrainingModuleItem("STEAMING OF CHOCO PAO", "3. Arrange choco pao in dimsum rack (Max capacity dimsum rack: 12 pcs)."),
+                TrainingModuleItem("STEAMING OF CHOCO PAO", "4. Set timer for 10 minutes. Load Choco pao rack in steamer and start timer."),
+                TrainingModuleItem("STEAMING OF CHOCO PAO", "5. When timer rings, remove choco pao from steamer."),
+                TrainingModuleItem("STEAMING OF CHOCO PAO", "6. Transfer in pao cabinet (Staging: 1 hour in pao cabinet)."),
+                TrainingModuleItem("STEAMING OF CHOCO PAO", "7. Ready for serving.")
+            ),
+            passingThresholdPercent = 70
         )
     )
 
@@ -2141,6 +2197,160 @@ object CashierTrainingData {
         )
     )
 
+        val assemblerModules = listOf(
+        TrainingModuleDefinition(
+            title = "Toaster Opening and Closing Procedure",
+            categoryName = "Assembler - Toastmaster Grill SOP",
+            items = listOf(
+                TrainingModuleItem("Sanitizing Procedure", "1. Prepare all sanitizing tools and chemical needed."),
+                TrainingModuleItem("Sanitizing Procedure", "2. Ensure the equipment is unplug."),
+                TrainingModuleItem("Sanitizing Procedure", "3. Dip yellow towel in sanitizing solution & wipe TMG external parts. Air dry."),
+                TrainingModuleItem("Preheating Procedure", "1. Plug TMG to outlet, and Switch ON equipment."),
+                TrainingModuleItem("Preheating Procedure", "2. Turn temperature control knob to Maximum Setting (452Â°F/232Â°C), leave for 20 mins to pre-heat."),
+                TrainingModuleItem("Preheating Procedure", "3. Unit is ready for use."),
+                TrainingModuleItem("Operating Procedure", "1. After 3 batches of frying clean Toastmaster Grill."),
+                TrainingModuleItem("Operating Procedure", "2. Wipe oil using Red Food Tong and Absorbent."),
+                TrainingModuleItem("Operating Procedure", "3. After cleaning close lid and pre-heat Toastmaster Grill for 2-3 mins."),
+                TrainingModuleItem("Operating Procedure", "4. Toastmaster Grill is now ready to use."),
+                TrainingModuleItem("Closing Procedure", "1. Prepare all cleaning tools & chemicals needed (Blue Spray Bottle, Red Spray Bottle, Green Towel, Yellow Towel, APC Light, Quat Sanitizer, White Scrubbing Pad)."),
+                TrainingModuleItem("Closing Procedure", "2. Turn temperature knob OFF."),
+                TrainingModuleItem("Closing Procedure", "3. Switch equipment OFF."),
+                TrainingModuleItem("Closing Procedure", "4. Unplug unit from outlet."),
+                TrainingModuleItem("Closing Procedure", "5. Ensure to cool surface plate down (cool for 20 mins), then pour water to soften residues."),
+                TrainingModuleItem("Closing Procedure", "6. Lightly scrub top plate ONLY if there are sticky residues using white soft scrub."),
+                TrainingModuleItem("Closing Procedure", "7. Rinse off scrubbed residues by pouring water over plate, then wipe off using yellow towel."),
+                TrainingModuleItem("Closing Procedure", "8. Pull out Grease Receptacle, and pour all liquid to sink."),
+                TrainingModuleItem("Closing Procedure", "9. Scrub all surfaces, and rinse thoroughly."),
+                TrainingModuleItem("Closing Procedure", "10. Wipe, dry drip pan, and re-attach Grease Receptacle at back of unit."),
+                TrainingModuleItem("Closing Procedure", "11. Wipe external parts using yellow towel dipped in sanitizing solution."),
+                TrainingModuleItem("Closing Procedure", "12. Unit is now ready for use.")
+            ),
+            passingThresholdPercent = 70
+        ),
+        TrainingModuleDefinition(
+            title = "Toasting of Sioplets",
+            categoryName = "Assembler - Toasting Sioplets",
+            items = listOf(
+                TrainingModuleItem("TOASTING OF SIOPLET", "1. Prepare needed TNU and equipment."),
+                TrainingModuleItem("TOASTING OF SIOPLET", "2. Get required steamed sioplet in pao cabinet. Place in 10x7 food keeper (Max capacity: 6 pcs)."),
+                TrainingModuleItem("TOASTING OF SIOPLET", "3. Coming from Idle/Standby, pre-heat grill at Maximum Setting (452Â°F/232Â°C) for 2-3 minutes before using."),
+                TrainingModuleItem("TOASTING OF SIOPLET", "4. Add plain oil (1-8 tsp). Place max 16 pcs Sioplet on grid. Carefully spread oil with siopao across pan to absorb oil."),
+                TrainingModuleItem("TOASTING OF SIOPLET", "5. Close lid and set timer for 0:45 seconds. Open lid once timer rings, and set timer for another 0:45 seconds (2-4 pcs: 45s press / 15s open; 6-16 pcs: 45s press / 45s open)."),
+                TrainingModuleItem("TOASTING OF SIOPLET", "6. Transfer fried sioplet back to food pan with 1 sheet of tissue paper. Ready for assembly.")
+            ),
+            passingThresholdPercent = 70
+        ),
+        TrainingModuleDefinition(
+            title = "Assembly Procedure of Fried Wonton Balls",
+            categoryName = "Assembler - Fried Wonton Balls",
+            items = listOf(
+                TrainingModuleItem("I. Dine In", "1. Get required wares."),
+                TrainingModuleItem("I. Dine In", "2. Get required pieces of wonton balls in overhead warmer using red food tong and arrange inside dish plate."),
+                TrainingModuleItem("I. Dine In", "3. Scoop 1 tbsp of sweet chili sauce and place in sauce dish."),
+                TrainingModuleItem("I. Dine In", "4. Serve immediately (Serving temp at least 45Â°C)."),
+                TrainingModuleItem("II. Take Out", "1. Get dimsum clamshell."),
+                TrainingModuleItem("II. Take Out", "2. Get required pieces of wonton balls in overhead warmer using red food tong and arrange inside dimsum clamshell."),
+                TrainingModuleItem("II. Take Out", "3. Scoop 1 tbsp of sweet chili sauce and place on 1oz cup."),
+                TrainingModuleItem("II. Take Out", "4. Serve immediately (Serving temp at least 35Â°C).")
+            ),
+            passingThresholdPercent = 70
+        ),
+        TrainingModuleDefinition(
+            title = "Thawing, Steaming, and Assembly of Braised Beef",
+            categoryName = "Assembler - Braised Beef SOP",
+            items = listOf(
+                TrainingModuleItem("I. Thawing Procedure", "1. Get required Braised beef in freezer."),
+                TrainingModuleItem("I. Thawing Procedure", "2. Place frozen braised beef in 13x10 food keeper and place in chiller (Max capacity: 5 packs)."),
+                TrainingModuleItem("I. Thawing Procedure", "3. Transfer in walk-in/reach-in chiller for thawing (Thawing time: At least 12 hours, Temp: 0-4Â°C; Secondary shelf life: 36 hours)."),
+                TrainingModuleItem("II. Steaming Procedure", "1. Prepare tools and utensils (Stainless perforated food pan, 10x7 food keeper, Thermometer)."),
+                TrainingModuleItem("II. Steaming Procedure", "2. Get required thawed braised beef in chiller."),
+                TrainingModuleItem("II. Steaming Procedure", "3. Fold pack in half and check internal temp with Thermo stick (0-4Â°C / 32-39.2Â°F)."),
+                TrainingModuleItem("II. Steaming Procedure", "4. Transfer thawed Braised Beef in Perforated Food Pan (Max capacity: 1-3 packs)."),
+                TrainingModuleItem("II. Steaming Procedure", "5. Wait until RDS reaches steaming temp of 100Â°C."),
+                TrainingModuleItem("II. Steaming Procedure", "6. Partially open steamer door to escape steam, load food pan on lower level of RDS, close door."),
+                TrainingModuleItem("II. Steaming Procedure", "7. Wait until steamer reaches 100Â°C before starting 20-minute countdown timer."),
+                TrainingModuleItem("III. Staging Procedure", "1. Prepare all needed TNU for staging in Bain Marie."),
+                TrainingModuleItem("III. Staging Procedure", "2. When timer rings, open RDS door 2-3 inches for 3-5 seconds to escape steam, then open fully."),
+                TrainingModuleItem("III. Staging Procedure", "3. Transfer steamed braised beef to 10x7 food keeper pan (Staging unopened: 3 hours)."),
+                TrainingModuleItem("III. Staging Procedure", "4. Carefully cut using kitchen shears and transfer to Â¼ x 4 amber food pan (Capacity: 1-3 packs)."),
+                TrainingModuleItem("IV. Portioning", "Plain Rice: 200g | Braised beef meat: 6 pcs (4 big + 2 small) | Braised beef sauce: 50g (2 Â¾ scoops basting spoon) | Carrots: 3 pcs | Spring Onion: 1g"),
+                TrainingModuleItem("V. Assembly Dine-In", "1. Portion loosen plain rice (1 inch below regular bowl rim)."),
+                TrainingModuleItem("V. Assembly Dine-In", "2. Measure 2 portions of Â¾ scoop Braised Beef Sauce using basting spoon and pour in middle of rice."),
+                TrainingModuleItem("V. Assembly Dine-In", "3. Portion 1 scoop Braised Beef Meat with sauce using basting spoon."),
+                TrainingModuleItem("V. Assembly Dine-In", "4. Put 3 pieces blanched carrots on sides of meat."),
+                TrainingModuleItem("V. Assembly Dine-In", "5. Add spring onion using Â¼ tsp measuring shovel."),
+                TrainingModuleItem("VI. Assembly Take-Out", "1. Portion loosen plain rice up until 1.25 inches below 780-cc paper bowl rim."),
+                TrainingModuleItem("VI. Assembly Take-Out", "2. Measure 2 portions of Â¾ scoop Braised Beef Sauce using basting spoon in middle of rice."),
+                TrainingModuleItem("VI. Assembly Take-Out", "3. Portion 1 scoop Braised Beef Meat with sauce using basting spoon."),
+                TrainingModuleItem("VI. Assembly Take-Out", "4. Put 3 pieces blanched carrots on sides of meat."),
+                TrainingModuleItem("VI. Assembly Take-Out", "5. Add spring onion using Â¼ tsp measuring shovel.")
+            ),
+            passingThresholdPercent = 70
+        ),
+        TrainingModuleDefinition(
+            title = "Creamy Chicken Chop",
+            categoryName = "Assembler - Creamy Chicken Chop",
+            items = listOf(
+                TrainingModuleItem("Steaming of Creamy Sauce", "1. Prepare clean and sanitized tools & utensils and Creamy Sauce from freezer."),
+                TrainingModuleItem("Steaming of Creamy Sauce", "2. Place required packs of frozen Creamy Sauce in food keeper."),
+                TrainingModuleItem("Steaming of Creamy Sauce", "3. Transfer frozen Creamy Sauce in Perforated Food Pan (Min 1 pack, Max 2 packs)."),
+                TrainingModuleItem("Steaming of Creamy Sauce", "4. Wait until RDS temperature recovers to 100Â°C. Set 7 minutes countdown timer."),
+                TrainingModuleItem("Steaming of Creamy Sauce", "5. Open RDS door 2-3 inches for 3-5 seconds to escape steam, then open fully."),
+                TrainingModuleItem("Steaming of Creamy Sauce", "6. Load food pan with Creamy Sauce at lowest level of RDS and close door."),
+                TrainingModuleItem("Steaming of Creamy Sauce", "7. Start timer when RDS reaches 100Â°C (Steaming time: 7 minutes)."),
+                TrainingModuleItem("I. Staging of Creamy Sauce", "1. Prepare tools and utensils (*1/9 x 4 clear/ss food pan, Kitchen Shear, LD85, Steamed Creamy Sauce)."),
+                TrainingModuleItem("I. Staging of Creamy Sauce", "2. When timer rings, open RDS door 2-3 inches for 3-5 seconds, then open fully."),
+                TrainingModuleItem("I. Staging of Creamy Sauce", "3. Put steamed creamy sauce in 10x7 food keeper pan."),
+                TrainingModuleItem("I. Staging of Creamy Sauce", "4. Cut and transfer Creamy Sauce to 1/9 x 4 food pan and discard empty pack."),
+                TrainingModuleItem("I. Staging of Creamy Sauce", "5. Check steamed temp using thermometer (At least 70Â°C / 158Â°F)."),
+                TrainingModuleItem("I. Staging of Creamy Sauce", "6. Place LD 85, cover, place in Garnishing Bin (Staging time: 3 hours, Temp: 70Â°C - 25Â°C)."),
+                TrainingModuleItem("III. Assembly Dine-In", "1. Get clean regular bowl."),
+                TrainingModuleItem("III. Assembly Dine-In", "2. Scoop and firmly press Plain Rice using spoodle & spatula (160g), loosen and spread evenly."),
+                TrainingModuleItem("III. Assembly Dine-In", "3. Place 1 piece fried Chicken Patty on top of plain rice."),
+                TrainingModuleItem("III. Assembly Dine-In", "4. Portion 1 level scoop Creamy Sauce using LD 85 on top covering half of Chicken Patty."),
+                TrainingModuleItem("III. Assembly Dine-In", "5. Add garnish using Â¼ tsp shovel (Spring Onion 1 scoop, Rehydrated Carrots 1 scoop)."),
+                TrainingModuleItem("III. Assembly Dine-In", "6. Cover and serve immediately (Serving temp: 50Â°C / 122Â°F)."),
+                TrainingModuleItem("IV. Assembly Take-Out", "1. Get standard packaging (Clamshell 1 & Small Inner tray)."),
+                TrainingModuleItem("IV. Assembly Take-Out", "2. Place 1 piece fried Chicken Patty inside small inner tray."),
+                TrainingModuleItem("IV. Assembly Take-Out", "3. Portion 1 level scoop Creamy Sauce using LD 85 covering half of Chicken Patty."),
+                TrainingModuleItem("IV. Assembly Take-Out", "4. Add garnish using Â¼ tsp shovel (Spring Onion 1 scoop, Rehydrated Carrots 1 scoop)."),
+                TrainingModuleItem("IV. Assembly Take-Out", "5. Place wrapped plain rice beside small inner tray."),
+                TrainingModuleItem("IV. Assembly Take-Out", "6. Close packaging and serve immediately.")
+            ),
+            passingThresholdPercent = 70
+        ),
+        TrainingModuleDefinition(
+            title = "Imperial Chicken Chop",
+            categoryName = "Assembler - Imperial Chicken Chop",
+            items = listOf(
+                TrainingModuleItem("I. Preparation of Asian Sauce", "1. Prepare clean tools & utensils. Get Asian Sweet Sauce in stockroom."),
+                TrainingModuleItem("I. Preparation of Asian Sauce", "2. Cut end part and transfer in 1/6x4 clear food pan."),
+                TrainingModuleItem("I. Preparation of Asian Sauce", "3. Place LD 85, cover, and place in garnishing bin (Staging time: 8 hours)."),
+                TrainingModuleItem("I. Preparation of Asian Sauce", "4. Update Staging Time Monitoring Chart."),
+                TrainingModuleItem("II. Frying Breaded Chicken Patty", "1. Get required pack of breaded chicken patty from freezer."),
+                TrainingModuleItem("II. Frying Breaded Chicken Patty", "2. For opened pack, transfer frozen patty in 13x10 food keeper with blue lid and return to freezer."),
+                TrainingModuleItem("II. Frying Breaded Chicken Patty", "3. Transfer frozen patty in preheated fry basket in basket-up position."),
+                TrainingModuleItem("II. Frying Breaded Chicken Patty", "4. Drop fry basket in marinated vat & press button (Frying time: 3 mins 30 secs)."),
+                TrainingModuleItem("II. Frying Breaded Chicken Patty", "5. Shake basket at 2:30 mark."),
+                TrainingModuleItem("II. Frying Breaded Chicken Patty", "6. Lift & drain 30 seconds. Check cooked temp (At least 80Â°C / 176Â°F)."),
+                TrainingModuleItem("II. Frying Breaded Chicken Patty", "7. Transfer patty using red food tong to OHW for staging (Staging time: 30 mins, Temp: 60Â°C / 140Â°F)."),
+                TrainingModuleItem("II. Frying Breaded Chicken Patty", "8. Update Staging Time Monitoring Chart."),
+                TrainingModuleItem("III. Assembly Dine-In", "1. Get clean regular bowl."),
+                TrainingModuleItem("III. Assembly Dine-In", "2. Scoop steamed rice, loosen and spread in bowl."),
+                TrainingModuleItem("III. Assembly Dine-In", "3. Place 1 pc chicken patty with pointed part pointing to bowl logo."),
+                TrainingModuleItem("III. Assembly Dine-In", "4. Scoop sweet Asian sauce using LD 85 level and place on chicken patty."),
+                TrainingModuleItem("III. Assembly Dine-In", "5. Add spring onion on top of sauce."),
+                TrainingModuleItem("III. Assembly Dine-In", "6. Cover and serve immediately (Serving temp: 50Â°C / 122Â°F)."),
+                TrainingModuleItem("IV. Assembly Take-Out", "1. Get clamshell 1 and small inner tray."),
+                TrainingModuleItem("IV. Assembly Take-Out", "2. Place fried chicken patty in small inner tray."),
+                TrainingModuleItem("IV. Assembly Take-Out", "3. Add spring onion on chicken patty."),
+                TrainingModuleItem("IV. Assembly Take-Out", "4. Place wrapped rice in inner tray."),
+                TrainingModuleItem("IV. Assembly Take-Out", "5. Close packaging and serve immediately with Asian sweet sauce in 1 oz cup.")
+            ),
+            passingThresholdPercent = 70
+        )
+    )
+
     fun getModulesForStation(stationName: String?): List<TrainingModuleDefinition> {
         val clean = stationName?.trim()?.lowercase() ?: "cashier"
         if (clean.contains("cashier") || clean == "ca") {
@@ -2157,6 +2367,9 @@ object CashierTrainingData {
         }
         if (clean.contains("cic") || clean.contains("clean") || clean.contains("utility")) {
             return cicModules
+        }
+        if (clean.contains("assembler") || clean.contains("assembly") || clean == "as") {
+            return assemblerModules
         }
         if (clean == "so" || clean.contains("short order") || clean.contains("stir")) {
             return soModules
