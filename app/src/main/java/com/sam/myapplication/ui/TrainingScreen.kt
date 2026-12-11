@@ -43,12 +43,15 @@ fun TrainingCertificationDialog(
     val allEmployees by viewModel.allEmployees.collectAsState(initial = emptyList())
     val trainingRecords by viewModel.getTrainingRecordsForEmployee(employee.employeeNo ?: employee.id).collectAsState(initial = emptyList())
 
-    val activeStation = targetStation ?: employee.position ?: "Cashier"
+    var activeStation by remember(targetStation, employee) { mutableStateOf(targetStation ?: employee.position ?: "Cashier") }
     val stationModules = remember(activeStation) { CashierTrainingData.getModulesForStation(activeStation) }
 
     var selectedModuleIndex by remember { mutableIntStateOf(0) }
-    val currentModule = stationModules[selectedModuleIndex.coerceIn(0, stationModules.lastIndex)]
+    // Ensure selectedModuleIndex stays in bounds when station changes
+    val safeModuleIndex = selectedModuleIndex.coerceIn(0, (stationModules.size - 1).coerceAtLeast(0))
+    val currentModule = stationModules.getOrNull(safeModuleIndex) ?: stationModules.first()
 
+    var activeRecordId by remember { mutableStateOf<String?>(null) }
     var trainerName by remember { mutableStateOf("") }
     var trainerPos by remember { mutableStateOf("Trainer / MOD") }
     var trainerDropdownExpanded by remember { mutableStateOf(false) }
@@ -82,13 +85,14 @@ fun TrainingCertificationDialog(
 
     val isCertified = percentage1 >= currentModule.passingThresholdPercent || (showTake2 && percentage2 >= currentModule.passingThresholdPercent)
 
-    var isLoading by remember(selectedModuleIndex) { mutableStateOf(true) }
+    var isLoaded by remember { mutableStateOf(false) }
 
-    // Load/Reset checklist when switching module tab or when records update
-    LaunchedEffect(selectedModuleIndex, trainingRecords) {
-        isLoading = true
+    // Load/Reset checklist when switching module tab or active station
+    LaunchedEffect(safeModuleIndex, activeStation, currentModule.title) {
+        isLoaded = false
         val existing = trainingRecords.firstOrNull { it.moduleName == currentModule.title }
         if (existing != null) {
+            activeRecordId = existing.id
             checkedItems1stTake = existing.checkedItemsTake1.split(",").mapNotNull { it.trim().toIntOrNull() }.toSet()
             remarks1stTake = existing.remarksTake1 ?: ""
             dateTake1 = existing.dateTake1 ?: LocalDate.now().toString()
@@ -96,11 +100,12 @@ fun TrainingCertificationDialog(
             remarks2ndTake = existing.remarksTake2 ?: ""
             dateTake2 = existing.dateTake2 ?: LocalDate.now().toString()
             showTake2 = existing.dateTake2 != null || existing.checkedItemsTake2.isNotBlank()
-            trainerName = existing.trainerName ?: ""
-            trainerPos = existing.trainerPosition ?: "Trainer / MOD"
+            if (!existing.trainerName.isNullOrBlank()) trainerName = existing.trainerName
+            if (!existing.trainerPosition.isNullOrBlank()) trainerPos = existing.trainerPosition
             if (!existing.trainingStartDate.isNullOrBlank()) startDate = existing.trainingStartDate
             if (!existing.trainingEndDate.isNullOrBlank()) endDate = existing.trainingEndDate
         } else {
+            activeRecordId = "${employee.employeeNo ?: employee.id}_${currentModule.title}"
             checkedItems1stTake = emptySet()
             remarks1stTake = ""
             dateTake1 = LocalDate.now().toString()
@@ -109,7 +114,7 @@ fun TrainingCertificationDialog(
             dateTake2 = LocalDate.now().toString()
             showTake2 = false
         }
-        isLoading = false
+        isLoaded = true
     }
 
     // Auto-save evaluation instantly whenever user checks/edits any item
@@ -126,8 +131,10 @@ fun TrainingCertificationDialog(
         startDate,
         endDate
     ) {
-        if (!isLoading) {
+        if (isLoaded) {
+            val recordId = activeRecordId ?: "${employee.employeeNo ?: employee.id}_${currentModule.title}"
             val recordToAutoSave = TrainingRecord(
+                id = recordId,
                 employeeId = employee.employeeNo ?: employee.id,
                 employeeName = "${employee.firstName ?: ""} ${employee.lastName ?: ""}".trim(),
                 position = activeStation,
@@ -258,16 +265,44 @@ fun TrainingCertificationDialog(
 
                 Spacer(Modifier.height(8.dp))
 
+                // Station Selector Row
+                val primaryStations = listOf("Cashier", "Fryer", "Noodle", "SO", "Back up")
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("Station:", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        primaryStations.forEach { station ->
+                            val isSelected = activeStation.equals(station, ignoreCase = true) ||
+                                    (station == "Back up" && activeStation.lowercase().contains("back")) ||
+                                    (station == "SO" && activeStation.lowercase() == "so")
+                            FilterChip(
+                                selected = isSelected,
+                                onClick = {
+                                    activeStation = station
+                                    selectedModuleIndex = 0
+                                },
+                                label = { Text(station, fontSize = 10.sp, fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal) },
+                                modifier = Modifier.height(26.dp)
+                            )
+                        }
+                    }
+                }
+
                 // Module Tabs
                 ScrollableTabRow(
-                    selectedTabIndex = selectedModuleIndex,
+                    selectedTabIndex = safeModuleIndex,
                     edgePadding = 0.dp,
                     modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp)
                 ) {
                     stationModules.forEachIndexed { idx, mod ->
                         val isDone = trainingRecords.any { it.moduleName == mod.title && (it.percentageTake1 >= mod.passingThresholdPercent || it.percentageTake2 >= mod.passingThresholdPercent) }
                         Tab(
-                            selected = selectedModuleIndex == idx,
+                            selected = safeModuleIndex == idx,
                             onClick = { selectedModuleIndex = idx },
                             text = {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -275,7 +310,7 @@ fun TrainingCertificationDialog(
                                         Icon(Icons.Default.CheckCircle, null, tint = Color(0xFF16A34A), modifier = Modifier.size(14.dp))
                                         Spacer(Modifier.width(4.dp))
                                     }
-                                    Text(mod.title, fontSize = 11.sp, fontWeight = if (selectedModuleIndex == idx) FontWeight.Bold else FontWeight.Normal)
+                                    Text(mod.title, fontSize = 11.sp, fontWeight = if (safeModuleIndex == idx) FontWeight.Bold else FontWeight.Normal)
                                 }
                             }
                         )
@@ -622,7 +657,9 @@ fun TrainingCertificationDialog(
 
                     Button(
                         onClick = {
-                            val newRecord = TrainingRecord(
+                            val recordId = activeRecordId ?: "${employee.employeeNo ?: employee.id}_${currentModule.title}"
+                            val finalRecord = TrainingRecord(
+                                id = recordId,
                                 employeeId = employee.employeeNo ?: employee.id,
                                 employeeName = "${employee.firstName ?: ""} ${employee.lastName ?: ""}".trim(),
                                 position = activeStation,
@@ -646,16 +683,16 @@ fun TrainingCertificationDialog(
                                 remarksTake2 = if (showTake2) remarks2ndTake.ifBlank { if (percentage2 >= currentModule.passingThresholdPercent) "PASSED" else "FAILED" } else null,
                                 isCertified = isCertified
                             )
-                            viewModel.saveTrainingRecord(newRecord)
+                            viewModel.saveTrainingRecord(finalRecord)
                             onDismiss()
                         },
                         modifier = Modifier.weight(1f).height(42.dp),
                         shape = RoundedCornerShape(8.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFCC0000))
                     ) {
-                        Icon(Icons.Default.Save, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(4.dp))
-                        Text("Save Evaluation", fontSize = 11.sp, maxLines = 1)
+                        Text("Done (Auto-Saved)", fontSize = 11.sp, maxLines = 1)
                     }
                 }
             }
