@@ -647,6 +647,18 @@ object CashierTrainingData {
                 TrainingModuleItem("Frying Procedure of Lumpiang Shanghai", "Staging Time: 30 minutes")
             ),
             passingThresholdPercent = 70
+        ),
+        TrainingModuleDefinition(
+            title = "Frying of Wonton Balls",
+            categoryName = "Fryer - Wonton Balls",
+            items = listOf(
+                TrainingModuleItem("Frying and staging of Wonton Balls", "1. Get properly thawed wonton balls in chiller (Thawing time: 4 hours, Internal Temp: 0 - 4Â°C)."),
+                TrainingModuleItem("Frying and staging of Wonton Balls", "2. Place required quantity in fry basket and drop in fry basket (Min 1 pack / 24 pcs, Max 2 packs per basket)."),
+                TrainingModuleItem("Frying and staging of Wonton Balls", "3. Frying time 3 min and 30 secs (Shake time at last 2 mins for 5 secs, thoroughly mix and turn wonton using red food tong)."),
+                TrainingModuleItem("Frying and staging of Wonton Balls", "4. When timer rings, lift and drain for 30 secs."),
+                TrainingModuleItem("Frying and staging of Wonton Balls", "5. Transfer in colander and place in overhead warmer (Staging time: 20 mins).")
+            ),
+            passingThresholdPercent = 70
         )
     )
 
