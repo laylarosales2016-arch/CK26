@@ -266,7 +266,7 @@ fun TrainingCertificationDialog(
                 Spacer(Modifier.height(8.dp))
 
                 // Station Selector Row
-                val primaryStations = listOf("Cashier", "Fryer", "Noodle", "SO", "Back up")
+                val primaryStations = listOf("Cashier", "Fryer", "Noodle", "SO", "Back up", "CIC")
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp),
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -279,6 +279,7 @@ fun TrainingCertificationDialog(
                         primaryStations.forEach { station ->
                             val isSelected = activeStation.equals(station, ignoreCase = true) ||
                                     (station == "Back up" && activeStation.lowercase().contains("back")) ||
+                                    (station == "CIC" && (activeStation.lowercase().contains("cic") || activeStation.lowercase().contains("clean") || activeStation.lowercase().contains("utility"))) ||
                                     (station == "SO" && activeStation.lowercase() == "so")
                             FilterChip(
                                 selected = isSelected,

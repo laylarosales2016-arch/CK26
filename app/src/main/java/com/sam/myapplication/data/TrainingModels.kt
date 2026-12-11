@@ -1940,6 +1940,113 @@ object CashierTrainingData {
         )
     )
 
+        val cicModules = listOf(
+        TrainingModuleDefinition(
+            title = "Preparation of Hand Soap, Pump Dispenser, Span Solo & APS",
+            categoryName = "CIC - Hand Soap & Chemicals",
+            items = listOf(
+                TrainingModuleItem("SPAN H GEL PREPARATION PROCEDURE (HAND SOAP)", "1. Get the container span H gel."),
+                TrainingModuleItem("SPAN H GEL PREPARATION PROCEDURE (HAND SOAP)", "2. Open the wall mounted hand sanitizer dispenser by inserting the supplied key on top of the dispenser."),
+                TrainingModuleItem("SPAN H GEL PREPARATION PROCEDURE (HAND SOAP)", "3. Pour Span H Gel to dispenser up to the 300-ml mark."),
+                TrainingModuleItem("SPAN H GEL PREPARATION PROCEDURE (HAND SOAP)", "4. Close dispenser and lock."),
+                TrainingModuleItem("SPAN H GEL PREPARATION PROCEDURE- PUMP DISPENSER", "1. Get the container of Span H Gel."),
+                TrainingModuleItem("SPAN H GEL PREPARATION PROCEDURE- PUMP DISPENSER", "2. Open the pump dispenser."),
+                TrainingModuleItem("SPAN H GEL PREPARATION PROCEDURE- PUMP DISPENSER", "3. Pour Span H Gel to pump dispenser up to below the pump bottle neck."),
+                TrainingModuleItem("SPAN H GEL PREPARATION PROCEDURE- PUMP DISPENSER", "4. Close the pump dispenser."),
+                TrainingModuleItem("SPAN SOLO PREPARATION PROCEDURE- WALL MOUNTED DISPENSER", "1. Get the container of Span H Gel."),
+                TrainingModuleItem("SPAN SOLO PREPARATION PROCEDURE- WALL MOUNTED DISPENSER", "2. Open the wall mounted hand sanitizer dispenser by inserting the supplied key on top of the dispenser."),
+                TrainingModuleItem("SPAN SOLO PREPARATION PROCEDURE- WALL MOUNTED DISPENSER", "3. Pour Span H Gel to dispenser up to the 1000-ml mark."),
+                TrainingModuleItem("SPAN SOLO PREPARATION PROCEDURE- WALL MOUNTED DISPENSER", "4. Close dispenser and lock."),
+                TrainingModuleItem("KLIN 365 All Purpose Cleaner Ratio", "Light Cleaning Dilution Ratio: Water - 20 liters | Klin 365 - 1 sachet"),
+                TrainingModuleItem("KLIN 365 All Purpose Cleaner Ratio", "Heavy Cleaning Dilution Ratio: Water - 10 liters | Klin 365 - 1 sachet"),
+                TrainingModuleItem("Dilution Procedure for Light Cleaning Solution", "1. Fill the 20 liters jug with water."),
+                TrainingModuleItem("Dilution Procedure for Light Cleaning Solution", "2. Add 1 sachet of Klin 365."),
+                TrainingModuleItem("Dilution Procedure for Light Cleaning Solution", "3. Shake the container for the solution to mix."),
+                TrainingModuleItem("Dilution Procedure for Light Cleaning Solution", "4. Transfer in red spray bottle (Red spray bottle for Dinning Area / Blue spray bottle for Rest room)."),
+                TrainingModuleItem("Dilution Procedure for Heavy Cleaning Solution", "1. Fill the 10 liters jug with water."),
+                TrainingModuleItem("Dilution Procedure for Heavy Cleaning Solution", "2. Add 1 sachet of Klin 365."),
+                TrainingModuleItem("Dilution Procedure for Heavy Cleaning Solution", "3. Shake the container for the solution to mix."),
+                TrainingModuleItem("Dilution Procedure for Heavy Cleaning Solution", "4. Transfer in red spray bottle (Green spray bottle for Kitchen area).")
+            ),
+            passingThresholdPercent = 70
+        ),
+        TrainingModuleDefinition(
+            title = "Preparation of APS, Glass Cleaner & Utility Bucket Cleaning",
+            categoryName = "CIC - APS & Utility Bucket",
+            items = listOf(
+                TrainingModuleItem("ALL PURPOSE SANITIZER RATIO", "Opening and Operating Ratio: Water - 20 Liters | All-purpose Sanitizer - 1 sachet"),
+                TrainingModuleItem("ALL PURPOSE SANITIZER RATIO", "Closing or End of Day Ratio: Water - 10 Liters | All-purpose Sanitizer - 5 sachets"),
+                TrainingModuleItem("ALL PURPOSE SANITIZER (APS) DILUTION PREPARATION", "1. Fill the 20 liters jug with water."),
+                TrainingModuleItem("ALL PURPOSE SANITIZER (APS) DILUTION PREPARATION", "2. Add 1 sachet of All-purpose Sanitizer."),
+                TrainingModuleItem("ALL PURPOSE SANITIZER (APS) DILUTION PREPARATION", "3. Shake the container for the solution to mix. Staging time 8 hours."),
+                TrainingModuleItem("ALL PURPOSE SANITIZER (APS) DILUTION PREPARATION", "4. Transfer in red spray bottle (Red spray bottle for Dinning Area)."),
+                TrainingModuleItem("ALL PURPOSE SANITIZER (APS) FOR INTENSIFIED CLEANING", "1. Fill the 10 liters jug with water."),
+                TrainingModuleItem("ALL PURPOSE SANITIZER (APS) FOR INTENSIFIED CLEANING", "2. Add 5 sachets of All-purpose Sanitizer."),
+                TrainingModuleItem("ALL PURPOSE SANITIZER (APS) FOR INTENSIFIED CLEANING", "3. Shake the container for the solution to mix. Staging time 8 hours."),
+                TrainingModuleItem("ALL PURPOSE SANITIZER (APS) FOR INTENSIFIED CLEANING", "4. Transfer in red spray bottle (Red spray bottle for Dinning Area)."),
+                TrainingModuleItem("Glass Cleaner Preparation Ratio & Dilution", "Ratio: Glass Cleaner Chemicals - 6.5oz | Water - 1 gallon of water"),
+                TrainingModuleItem("Glass Cleaner Preparation Ratio & Dilution", "1. Fill the dispensing jug provided for Glass cleaner with 2 gallons of water."),
+                TrainingModuleItem("Glass Cleaner Preparation Ratio & Dilution", "2. Add 13 full strokes (13 oz.) Glass Cleaner using gallon pump into dispensing jug. Shake or agitate to mix thoroughly."),
+                TrainingModuleItem("Glass Cleaner Preparation Ratio & Dilution", "3. Place jug back on rack inside Utility Room. Fill Blue Spray Bottle with Glass Cleaner Solution. Ready to use for Glass Cleaning."),
+                TrainingModuleItem("Cleaning Procedures of Utility Bucket", "1. Prepare all cleaning tools and chemicals: White Scrubbing Pad, Yellow Towel, Red Spray Bottle, All-purpose cleaner and all-purpose sanitizer. For chemicals used closing dilution."),
+                TrainingModuleItem("Cleaning Procedures of Utility Bucket", "2. Bring utility buckets in 3 compartment sink/slop sink in UR, discard contents and pre-rinse in running water."),
+                TrainingModuleItem("Cleaning Procedures of Utility Bucket", "3. Scrub utility buckets with white scrubbing pad dipped in APC Light Cleaning."),
+                TrainingModuleItem("Cleaning Procedures of Utility Bucket", "4. Rinse utility buckets with water."),
+                TrainingModuleItem("Cleaning Procedures of Utility Bucket", "5. Spray with sanitizing solution then wipe using yellow cleaning towel."),
+                TrainingModuleItem("Cleaning Procedures of Utility Bucket", "6. Ready to use or store in shelves in UR during closing.")
+            ),
+            passingThresholdPercent = 70
+        ),
+        TrainingModuleDefinition(
+            title = "Cleaning of Trash Bin, Spray Bottle & Mop Head",
+            categoryName = "CIC - Trash & Mop Sanitation",
+            items = listOf(
+                TrainingModuleItem("CLEANING OF TRASH BIN", "1. Prepare cleaning tools and chemicals: 2pcs. Utility Buckets, Green Scrubbing Pad (Designated for Trash Bin Cleaning Only), APC Heavy, APS for intensify cussed."),
+                TrainingModuleItem("CLEANING OF TRASH BIN", "2. Remove garbage bags with waste from the trash bin. Dispose of accordingly."),
+                TrainingModuleItem("CLEANING OF TRASH BIN", "3. Bring trash bins and cover to slop sink and pre-rinse in running water."),
+                TrainingModuleItem("CLEANING OF TRASH BIN", "4. Dip green scrubbing pad in APC light then scrub interior and exterior of trash bins using green scrubbing pad."),
+                TrainingModuleItem("CLEANING OF TRASH BIN", "5. Rinse trash bins and their covers."),
+                TrainingModuleItem("CLEANING OF TRASH BIN", "6. Spray All-purpose sanitizer using end of day dilution on interior and exterior of trash bins, covers, and bottom."),
+                TrainingModuleItem("CLEANING OF TRASH BIN", "7. Drip dry trash bins by placing them in upside-down position."),
+                TrainingModuleItem("CLEANING OF SPRAY BOTTLE", "1. Prepare cleaning tools and chemicals: White Scrubbing Pad, APC Light."),
+                TrainingModuleItem("CLEANING OF SPRAY BOTTLE", "2. Bring spray bottles to the UR."),
+                TrainingModuleItem("CLEANING OF SPRAY BOTTLE", "3. Clean plastic bottle and nozzle, wash and rinse thoroughly with running water."),
+                TrainingModuleItem("CLEANING OF SPRAY BOTTLE", "4. Spray bottles with APC light and scrub using white scrubbing pad. For nozzle, spray with APC light."),
+                TrainingModuleItem("CLEANING OF SPRAY BOTTLE", "5. Wash and rinse plastic bottle and spray nozzle with running water. Dip dry."),
+                TrainingModuleItem("MOP HEAD SANITIZING PROCEDURE", "1. Prepare cleaning tools and chemicals: Mop Wringer and Bucket, Mop Hanger / Cleaning Tools Organizer, Plastic Pails (Red and Black), APC Heavy, Quat Non-Food, Hot Water."),
+                TrainingModuleItem("MOP HEAD SANITIZING PROCEDURE", "2. Pre-rinse mop head under running water in slop sink (Utility Room)."),
+                TrainingModuleItem("MOP HEAD SANITIZING PROCEDURE", "3. Dip mop head in APC Heavy Cleaning Solution. Agitate to remove dirt. Repeat until clean."),
+                TrainingModuleItem("MOP HEAD SANITIZING PROCEDURE", "4. Rinse mop head under running water in slop sink and wring using mop wringer."),
+                TrainingModuleItem("MOP HEAD SANITIZING PROCEDURE", "5. Dip mop head into designated All purpose Solution and wring using mop wringer."),
+                TrainingModuleItem("MOP HEAD SANITIZING PROCEDURE", "6. Hang mop on mop hanger (Utility room) to air dry.")
+            ),
+            passingThresholdPercent = 70
+        ),
+        TrainingModuleDefinition(
+            title = "Towel Washing & Sanitizing, Mop Bucket & Wringer, and Black Gloves Cleaning",
+            categoryName = "CIC - Towels, Mop Bucket & Black Gloves",
+            items = listOf(
+                TrainingModuleItem("TOWEL WASHING AND SANITIZING PROCEDURE", "1. Prepare cleaning tools and chemicals: Red/Green/Yellow Towels, Plastic Pails, Hot Water, Detergent, Sanitizer."),
+                TrainingModuleItem("TOWEL WASHING AND SANITIZING PROCEDURE", "2. Separate towels by color code (Red = Dining, Green = Kitchen, Yellow = Restroom/Sanitization)."),
+                TrainingModuleItem("TOWEL WASHING AND SANITIZING PROCEDURE", "3. Pre-rinse towels in slop sink with running water to remove heavy soils."),
+                TrainingModuleItem("TOWEL WASHING AND SANITIZING PROCEDURE", "4. Soak and scrub towels in detergent and hot water solution until clean."),
+                TrainingModuleItem("TOWEL WASHING AND SANITIZING PROCEDURE", "5. Rinse towels thoroughly with clean running water."),
+                TrainingModuleItem("TOWEL WASHING AND SANITIZING PROCEDURE", "6. Submerge towels in 200ppm sanitizing solution for 10 minutes."),
+                TrainingModuleItem("TOWEL WASHING AND SANITIZING PROCEDURE", "7. Wring out excess sanitizer, hang on designated color-coded towel rack to air dry."),
+                TrainingModuleItem("MOP BUCKET AND WRINGER CLEANING PROCEDURE", "1. Transport mop bucket and wringer assembly to utility slop sink area."),
+                TrainingModuleItem("MOP BUCKET AND WRINGER CLEANING PROCEDURE", "2. Drain soiled water into slop sink drain, rinse bucket interior with running water."),
+                TrainingModuleItem("MOP BUCKET AND WRINGER CLEANING PROCEDURE", "3. Scrub bucket walls, wheels, and wringer mechanism using White Scrubbing Pad and APC Light solution."),
+                TrainingModuleItem("MOP BUCKET AND WRINGER CLEANING PROCEDURE", "4. Rinse bucket and wringer thoroughly, spray interior and exterior with APS sanitizer."),
+                TrainingModuleItem("MOP BUCKET AND WRINGER CLEANING PROCEDURE", "5. Store mop bucket and wringer in inverted or designated dry storage area."),
+                TrainingModuleItem("CLEANING BLACK GLOVES PROCEDURE", "1. Wash exterior of black heavy-duty rubber gloves while wearing them using soap and running water."),
+                TrainingModuleItem("CLEANING BLACK GLOVES PROCEDURE", "2. Remove gloves, turn inside out, scrub inner lining with mild detergent, and rinse."),
+                TrainingModuleItem("CLEANING BLACK GLOVES PROCEDURE", "3. Spray gloves with APS sanitizer solution inside and outside."),
+                TrainingModuleItem("CLEANING BLACK GLOVES PROCEDURE", "4. Hang black gloves by cuff on glove rack to air dry completely.")
+            ),
+            passingThresholdPercent = 70
+        )
+    )
+
     fun getModulesForStation(stationName: String?): List<TrainingModuleDefinition> {
         val clean = stationName?.trim()?.lowercase() ?: "cashier"
         if (clean.contains("cashier") || clean == "ca") {
@@ -1953,6 +2060,9 @@ object CashierTrainingData {
         }
         if (clean.contains("backup") || clean.contains("back up") || clean == "bu") {
             return backupModules
+        }
+        if (clean.contains("cic") || clean.contains("clean") || clean.contains("utility")) {
+            return cicModules
         }
         if (clean == "so" || clean.contains("short order") || clean.contains("stir")) {
             return soModules
