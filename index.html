@@ -7320,12 +7320,10 @@
                           (emp.signatureUri && emp.signatureUri.trim()) ||
                           (emp.signature_url && emp.signature_url.trim()) ||
                           (emp.signature && emp.signature.trim()) || '';
-        if (customUri) return customUri;
-
-        const empNo = emp.employee_no || emp.id || '';
-        if (!empNo) return '';
-        const safeEmpNo = String(empNo).replace(/[^a-zA-Z0-9_-]/g, '_');
-        return `https://uhmjgnwpzsemksxcjpiz.supabase.co/storage/v1/object/public/signatures/${safeEmpNo}/signature.png`;
+        if (customUri && customUri !== 'null' && customUri !== 'undefined') {
+            return customUri;
+        }
+        return '';
     }
 
     function renderSingleBreaklistBlock(selectedDateStr) {

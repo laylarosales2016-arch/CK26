@@ -10976,11 +10976,25 @@ fun calculateBreaklistHours(schedText: String?, superscript: String? = null, tag
 }
 
 fun getUploadedSignatureUrl(emp: Employee): String? {
-    if (!emp.signatureUri.isNullOrBlank()) return emp.signatureUri.trim()
-    val empNo = emp.employeeNo ?: emp.id
-    if (empNo.isBlank()) return null
-    val safeEmpNo = empNo.replace("[^a-zA-Z0-9_-]".toRegex(), "_")
-    return "https://uhmjgnwpzsemksxcjpiz.supabase.co/storage/v1/object/public/signatures/$safeEmpNo/signature.png"
+    val rawUri = emp.signatureUri?.trim()
+    if (!rawUri.isNullOrBlank() && rawUri != "null" && rawUri != "undefined") {
+        if (rawUri.startsWith("file://") || rawUri.startsWith("/")) {
+            try {
+                val filePath = rawUri.removePrefix("file://")
+                val file = java.io.File(filePath)
+                if (file.exists() && file.length() > 0) {
+                    val bytes = file.readBytes()
+                    val base64 = android.util.Base64.encodeToString(bytes, android.util.Base64.NO_WRAP)
+                    return "data:image/png;base64,$base64"
+                }
+            } catch (e: Exception) {
+                android.util.Log.e("SignatureUrl", "Failed to convert local signature file to Base64: ${e.message}")
+            }
+        } else if (rawUri.startsWith("http://") || rawUri.startsWith("https://") || rawUri.startsWith("data:image")) {
+            return rawUri
+        }
+    }
+    return null
 }
 
 fun generateBreaklistHtmlXls(
