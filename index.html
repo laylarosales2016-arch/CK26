@@ -7454,10 +7454,10 @@
 
             let sigHtml = '';
             if (isWorkingShift) {
-                const customUri = (emp.signature_uri && emp.signature_uri.trim()) || (emp.signatureUri && emp.signatureUri.trim()) || '';
-                const fallbackSvg = generateRealisticSignatureSvg(empNo, fullName);
-                const sigUri = customUri || fallbackSvg;
-                sigHtml = `<div style="position: relative; height: 18px; width: 80px; margin: 0 auto; overflow: hidden;"><img src="${sigUri}" style="position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); max-height: 18px; max-width: 80px; object-fit: contain; mix-blend-mode: multiply;" onerror="this.onerror=null; this.src='${fallbackSvg}';"></div>`;
+                const sigUri = getUploadedSignatureUrl(emp);
+                if (sigUri) {
+                    sigHtml = `<div style="position: relative; height: 18px; width: 80px; margin: 0 auto; overflow: hidden;"><img src="${sigUri}" style="position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); max-height: 18px; max-width: 80px; object-fit: contain;" onerror="this.style.visibility='hidden'"></div>`;
+                }
             }
 
             const displaySched = h.isAbsent ? (schedText ? `${schedText} (ABSENT)` : 'ABSENT') : schedText;
@@ -7782,13 +7782,9 @@
 
                 let sigCell = '';
                 if (isWorkingShift) {
-                    const customUri = (emp.signature_uri && emp.signature_uri.trim()) || (emp.signatureUri && emp.signatureUri.trim()) || '';
-                    const fallbackSvg = generateRealisticSignatureSvg(empNo, fullName);
-                    const sigUri = customUri || fallbackSvg;
-                    if (sigUri.startsWith('http://') || sigUri.startsWith('https://')) {
-                          sigCell = `<img src="${sigUri}" width="100" height="24" style="width:100px; height:24px; max-height:24px; max-width:100px; object-fit:contain; mix-blend-mode:multiply; filter:contrast(350%) brightness(75%);" onerror="this.onerror=null; this.src='${fallbackSvg}';">`;
-                    } else {
-                        sigCell = `<img src="${sigUri}" width="100" height="24" style="width:100px; height:24px; max-height:24px; max-width:100px; object-fit:contain; filter:contrast(350%) brightness(75%);" onerror="this.onerror=null; this.src='${fallbackSvg}';">`;
+                    const sigUri = getUploadedSignatureUrl(emp);
+                    if (sigUri) {
+                        sigCell = `<img src="${sigUri}" width="100" height="24" style="width:100px; height:24px; max-height:24px; max-width:100px; object-fit:contain;" onerror="this.style.visibility='hidden';">`;
                     }
                 }
 
