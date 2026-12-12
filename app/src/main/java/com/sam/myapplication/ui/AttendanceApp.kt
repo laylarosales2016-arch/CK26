@@ -10975,52 +10975,12 @@ fun calculateBreaklistHours(schedText: String?, superscript: String? = null, tag
     return BreaklistHours("8", "", true, false, false)
 }
 
-fun generateRealisticSignatureSvg(empNo: String, fullName: String): String {
-    val cleanName = fullName.replace("\\s+".toRegex(), " ").trim()
-    val parts = cleanName.split(" ")
-
-    var hash = 0
-    val str = "${empNo}_${cleanName}"
-    for (c in str) {
-        hash = (hash * 31) + c.code
-    }
-    val absHash = kotlin.math.abs(hash)
-
-    val fonts = listOf(
-        "Herr Von Muellerhoff", "Great Vibes", "Alex Brush", "Pinyon Script",
-        "Sacramento", "Cedarville Cursive", "Dancing Script", "Caveat",
-        "Satisfy", "Marck Script", "Parisienne"
-    )
-    val font = fonts[absHash % fonts.size]
-    val tilt = (absHash % 13) - 6
-    val colors = listOf("#0b2545", "#1d3557", "#003049", "#0d1b2a", "#1e1b4b", "#111827", "#0f172a")
-    val color = colors[absHash % colors.size]
-
-    var sigText = cleanName
-    val fmt = absHash % 5
-    if (fmt == 0 && parts.size >= 2) {
-        sigText = "${parts[0].first()}. ${parts.last()}"
-    } else if (fmt == 1 && parts.size >= 3) {
-        sigText = "${parts[0].first()}${parts[1].first()} ${parts[2]}"
-    } else if (fmt == 2 && parts.size >= 2) {
-        sigText = "${parts[0]} ${parts.last()}"
-    } else if (fmt == 3 && parts.size >= 2) {
-        sigText = "${parts[0].first()}.${parts.last().first()}."
-    }
-
-    val flourishType = absHash % 4
-    val flourishPath = when (flourishType) {
-        0 -> "<path d=\"M 15 32 Q 80 38 145 28 T 155 25\" stroke=\"$color\" stroke-width=\"1.8\" fill=\"none\" stroke-linecap=\"round\"/>"
-        1 -> "<path d=\"M 20 30 Q 75 36 135 29 C 145 28 150 22 140 24 C 130 26 80 35 150 32\" stroke=\"$color\" stroke-width=\"1.6\" fill=\"none\" stroke-linecap=\"round\"/>"
-        2 -> "<path d=\"M 30 20 C 10 5 5 35 35 32 C 60 30 145 34 150 28\" stroke=\"$color\" stroke-width=\"1.5\" fill=\"none\" stroke-linecap=\"round\"/>"
-        else -> "<path d=\"M 25 33 L 135 30 M 45 36 L 125 34\" stroke=\"$color\" stroke-width=\"1.4\" fill=\"none\" stroke-linecap=\"round\"/>"
-    }
-
-    val fontSize = 24 + (absHash % 6)
-
-    val svg = "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"160\" height=\"42\" viewBox=\"0 0 160 42\"><g transform=\"rotate($tilt 80 21)\"><text x=\"50%\" y=\"62%\" text-anchor=\"middle\" fill=\"$color\" font-family=\"'$font', cursive\" font-size=\"$fontSize\" font-style=\"italic\" font-weight=\"600\">$sigText</text>$flourishPath</g></svg>"
-
-    return "data:image/svg+xml;utf8," + java.net.URLEncoder.encode(svg, "UTF-8")
+fun getUploadedSignatureUrl(emp: Employee): String? {
+    if (!emp.signatureUri.isNullOrBlank()) return emp.signatureUri.trim()
+    val empNo = emp.employeeNo ?: emp.id
+    if (empNo.isBlank()) return null
+    val safeEmpNo = empNo.replace("[^a-zA-Z0-9_-]".toRegex(), "_")
+    return "https://uhmjgnwpzsemksxcjpiz.supabase.co/storage/v1/object/public/signatures/$safeEmpNo/signature.png"
 }
 
 fun generateBreaklistHtmlXls(
@@ -11128,13 +11088,9 @@ fun generateBreaklistHtmlXls(
             val timeIn = coffeeRec?.timeIn ?: ""
 
             val isWorkingShift = h.mnhr.isNotBlank() && h.mnhr != "0" && !h.isSickLeave && !h.isAbsent
-            val sigCell = if (isWorkingShift) {
-                val sigUri = if (!emp.signatureUri.isNullOrBlank()) emp.signatureUri.trim() else generateRealisticSignatureSvg(empNo, fullName)
-                if (sigUri.startsWith("http://") || sigUri.startsWith("https://")) {
-                    "<img src=\"${sigUri}\" width=\"95\" height=\"24\" style=\"width:95px; height:24px; max-height:24px; max-width:95px; object-fit:contain; mix-blend-mode:multiply; filter:contrast(350%) brightness(75%);\">"
-                } else {
-                    "<img src=\"${sigUri}\" width=\"95\" height=\"24\" style=\"width:95px; height:24px; max-height:24px; max-width:95px; object-fit:contain; filter:contrast(350%) brightness(75%);\">"
-                }
+            val sigUri = getUploadedSignatureUrl(emp)
+            val sigCell = if (isWorkingShift && !sigUri.isNullOrBlank()) {
+                "<img src=\"${sigUri}\" width=\"95\" height=\"24\" style=\"width:95px; height:24px; max-height:24px; max-width:95px; object-fit:contain;\" onerror=\"this.style.visibility='hidden';\">"
             } else ""
 
             val displaySched = if (h.isAbsent) {
@@ -11406,12 +11362,14 @@ fun BreaklistSheetDialog(
                                     Text(if (h.has1HrBreak) "✔" else "", modifier = Modifier.width(40.dp), fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFF16A34A), textAlign = TextAlign.Center, maxLines = 1, softWrap = false)
                                     Box(modifier = Modifier.width(70.dp), contentAlignment = Alignment.Center) {
                                         if (h.mnhr.isNotBlank() && h.mnhr != "0" && !h.isAbsent) {
-                                            val sigUri = if (!emp.signatureUri.isNullOrBlank()) emp.signatureUri.trim() else generateRealisticSignatureSvg(empNo, fullName)
-                                            coil.compose.AsyncImage(
-                                                model = sigUri,
-                                                contentDescription = null,
-                                                modifier = Modifier.height(18.dp)
-                                            )
+                                            val sigUri = getUploadedSignatureUrl(emp)
+                                            if (!sigUri.isNullOrBlank()) {
+                                                coil.compose.AsyncImage(
+                                                    model = sigUri,
+                                                    contentDescription = null,
+                                                    modifier = Modifier.height(18.dp)
+                                                )
+                                            }
                                         }
                                     }
                                 }
@@ -11457,12 +11415,14 @@ fun BreaklistSheetDialog(
                                     Text(if (h.has1HrBreak) "✔" else "", modifier = Modifier.width(40.dp), fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFF16A34A), textAlign = TextAlign.Center, maxLines = 1, softWrap = false)
                                     Box(modifier = Modifier.width(70.dp), contentAlignment = Alignment.Center) {
                                         if (h.mnhr.isNotBlank() && h.mnhr != "0" && !h.isAbsent) {
-                                            val sigUri = if (!emp.signatureUri.isNullOrBlank()) emp.signatureUri.trim() else generateRealisticSignatureSvg(empNo, fullName)
-                                            coil.compose.AsyncImage(
-                                                model = sigUri,
-                                                contentDescription = null,
-                                                modifier = Modifier.height(18.dp)
-                                            )
+                                            val sigUri = getUploadedSignatureUrl(emp)
+                                            if (!sigUri.isNullOrBlank()) {
+                                                coil.compose.AsyncImage(
+                                                    model = sigUri,
+                                                    contentDescription = null,
+                                                    modifier = Modifier.height(18.dp)
+                                                )
+                                            }
                                         }
                                     }
                                 }
@@ -11508,12 +11468,14 @@ fun BreaklistSheetDialog(
                                     Text(if (h.has1HrBreak) "✔" else "", modifier = Modifier.width(40.dp), fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFF16A34A), textAlign = TextAlign.Center, maxLines = 1, softWrap = false)
                                     Box(modifier = Modifier.width(70.dp), contentAlignment = Alignment.Center) {
                                         if (h.mnhr.isNotBlank() && h.mnhr != "0" && !h.isAbsent) {
-                                            val sigUri = if (!emp.signatureUri.isNullOrBlank()) emp.signatureUri.trim() else generateRealisticSignatureSvg(empNo, fullName)
-                                            coil.compose.AsyncImage(
-                                                model = sigUri,
-                                                contentDescription = null,
-                                                modifier = Modifier.height(18.dp)
-                                            )
+                                            val sigUri = getUploadedSignatureUrl(emp)
+                                            if (!sigUri.isNullOrBlank()) {
+                                                coil.compose.AsyncImage(
+                                                    model = sigUri,
+                                                    contentDescription = null,
+                                                    modifier = Modifier.height(18.dp)
+                                                )
+                                            }
                                         }
                                     }
                                 }

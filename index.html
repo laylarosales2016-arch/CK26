@@ -7314,63 +7314,18 @@
         if (modal) modal.classList.add('hidden');
     }
 
-    function generateRealisticSignatureSvg(empNo, fullName) {
-        if (!fullName) fullName = "User";
-        const cleanName = fullName.replace(/\s+/g, ' ').trim();
-        const parts = cleanName.split(' ');
+    function getUploadedSignatureUrl(emp) {
+        if (!emp) return '';
+        const customUri = (emp.signature_uri && emp.signature_uri.trim()) ||
+                          (emp.signatureUri && emp.signatureUri.trim()) ||
+                          (emp.signature_url && emp.signature_url.trim()) ||
+                          (emp.signature && emp.signature.trim()) || '';
+        if (customUri) return customUri;
 
-        let hash = 0;
-        const str = `${empNo}_${cleanName}`;
-        for (let i = 0; i < str.length; i++) {
-            hash = ((hash << 5) - hash) + str.charCodeAt(i);
-            hash |= 0;
-        }
-        const absHash = Math.abs(hash);
-
-        const fonts = [
-            'Herr Von Muellerhoff', 'Great Vibes', 'Alex Brush', 'Pinyon Script',
-            'Sacramento', 'Cedarville Cursive', 'Dancing Script', 'Caveat',
-            'Satisfy', 'Marck Script', 'Parisienne'
-        ];
-        const font = fonts[absHash % fonts.length];
-        const tilt = ((absHash % 13) - 6);
-
-        const colors = ['#0b2545', '#1d3557', '#003049', '#0d1b2a', '#1e1b4b', '#111827', '#0f172a'];
-        const color = colors[absHash % colors.length];
-
-        let sigText = cleanName;
-        const fmt = absHash % 5;
-        if (fmt === 0 && parts.length >= 2) {
-            sigText = `${parts[0][0]}. ${parts[parts.length - 1]}`;
-        } else if (fmt === 1 && parts.length >= 3) {
-            sigText = `${parts[0][0]}${parts[1][0]} ${parts[2]}`;
-        } else if (fmt === 2 && parts.length >= 2) {
-            sigText = `${parts[0]} ${parts[parts.length - 1]}`;
-        } else if (fmt === 3) {
-            sigText = `${parts[0][0]}.${parts[parts.length - 1][0]}.`;
-        }
-
-        let flourishPath = '';
-        const flourishType = absHash % 4;
-        if (flourishType === 0) {
-            flourishPath = `<path d="M 15 32 Q 80 38 145 28 T 155 25" stroke="${color}" stroke-width="1.8" fill="none" stroke-linecap="round"/>`;
-        } else if (flourishType === 1) {
-            flourishPath = `<path d="M 20 30 Q 75 36 135 29 C 145 28 150 22 140 24 C 130 26 80 35 150 32" stroke="${color}" stroke-width="1.6" fill="none" stroke-linecap="round"/>`;
-        } else if (flourishType === 2) {
-            flourishPath = `<path d="M 30 20 C 10 5 5 35 35 32 C 60 30 145 34 150 28" stroke="${color}" stroke-width="1.5" fill="none" stroke-linecap="round"/>`;
-        } else {
-            flourishPath = `<path d="M 25 33 L 135 30 M 45 36 L 125 34" stroke="${color}" stroke-width="1.4" fill="none" stroke-linecap="round"/>`;
-        }
-
-        const fontSize = 24 + (absHash % 6);
-
-        const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="160" height="42" viewBox="0 0 160 42">` +
-            `<g transform="rotate(${tilt} 80 21)">` +
-            `<text x="50%" y="62%" text-anchor="middle" fill="${color}" font-family="'${font}', cursive" font-size="${fontSize}" font-style="italic" font-weight="600">${sigText}</text>` +
-            flourishPath +
-            `</g></svg>`;
-
-        return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
+        const empNo = emp.employee_no || emp.id || '';
+        if (!empNo) return '';
+        const safeEmpNo = String(empNo).replace(/[^a-zA-Z0-9_-]/g, '_');
+        return `https://uhmjgnwpzsemksxcjpiz.supabase.co/storage/v1/object/public/signatures/${safeEmpNo}/signature.png`;
     }
 
     function renderSingleBreaklistBlock(selectedDateStr) {
@@ -7493,12 +7448,16 @@
             const timeOut = coffeeRec && coffeeRec.time_out ? coffeeRec.time_out : '';
             const timeIn = coffeeRec && coffeeRec.time_in ? coffeeRec.time_in : '';
 
-            const isWorkingShift = Boolean(h.mnhr && h.mnhr !== '0' && h.mnhr !== '' && !h.isSick && !h.isAbsent);
+            const cleanSched = (schedText || '').trim().toLowerCase();
+            const isOffOrAbsent = cleanSched === 'rd' || cleanSched === 'rrd' || cleanSched === 'vl' || cleanSched === 'sl' || cleanSched === 'off' || cleanSched === 'ns' || cleanSched === 'vacant' || cleanSched === 'absent' || cleanSched.includes('absent') || cleanSched.includes('sick');
+            const isWorkingShift = (!isOffOrAbsent && Boolean(schedText && schedText.trim())) || Boolean(h.mnhr && h.mnhr !== '0' && h.mnhr !== '' && !h.isSick && !h.isAbsent);
 
             let sigHtml = '';
             if (isWorkingShift) {
-                const sigUri = (emp.signature_uri && emp.signature_uri.trim()) ? emp.signature_uri.trim() : generateRealisticSignatureSvg(empNo, fullName);
-                sigHtml = `<div style="position: relative; height: 18px; width: 80px; margin: 0 auto; overflow: hidden;"><img src="${sigUri}" style="position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); max-height: 18px; max-width: 80px; object-fit: contain; mix-blend-mode: multiply;" onerror="this.style.display='none'"></div>`;
+                const customUri = (emp.signature_uri && emp.signature_uri.trim()) || (emp.signatureUri && emp.signatureUri.trim()) || '';
+                const fallbackSvg = generateRealisticSignatureSvg(empNo, fullName);
+                const sigUri = customUri || fallbackSvg;
+                sigHtml = `<div style="position: relative; height: 18px; width: 80px; margin: 0 auto; overflow: hidden;"><img src="${sigUri}" style="position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); max-height: 18px; max-width: 80px; object-fit: contain; mix-blend-mode: multiply;" onerror="this.onerror=null; this.src='${fallbackSvg}';"></div>`;
             }
 
             const displaySched = h.isAbsent ? (schedText ? `${schedText} (ABSENT)` : 'ABSENT') : schedText;
@@ -7817,14 +7776,19 @@
                 const timeOut = coffeeRec && coffeeRec.time_out ? coffeeRec.time_out : '';
                 const timeIn = coffeeRec && coffeeRec.time_in ? coffeeRec.time_in : '';
 
-                const isWorkingShift = Boolean(h.mnhr && h.mnhr !== '0' && h.mnhr !== '' && !h.isSick && !h.isAbsent);
+                const cleanSched = (schedText || '').trim().toLowerCase();
+                const isOffOrAbsent = cleanSched === 'rd' || cleanSched === 'rrd' || cleanSched === 'vl' || cleanSched === 'sl' || cleanSched === 'off' || cleanSched === 'ns' || cleanSched === 'vacant' || cleanSched === 'absent' || cleanSched.includes('absent') || cleanSched.includes('sick');
+                const isWorkingShift = (!isOffOrAbsent && Boolean(schedText && schedText.trim())) || Boolean(h.mnhr && h.mnhr !== '0' && h.mnhr !== '' && !h.isSick && !h.isAbsent);
+
                 let sigCell = '';
                 if (isWorkingShift) {
-                    const sigUri = (emp.signature_uri && emp.signature_uri.trim()) ? emp.signature_uri.trim() : generateRealisticSignatureSvg(empNo, fullName);
+                    const customUri = (emp.signature_uri && emp.signature_uri.trim()) || (emp.signatureUri && emp.signatureUri.trim()) || '';
+                    const fallbackSvg = generateRealisticSignatureSvg(empNo, fullName);
+                    const sigUri = customUri || fallbackSvg;
                     if (sigUri.startsWith('http://') || sigUri.startsWith('https://')) {
-                          sigCell = `<img src="${sigUri}" width="100" height="24" style="width:100px; height:24px; max-height:24px; max-width:100px; object-fit:contain; mix-blend-mode:multiply; filter:contrast(350%) brightness(75%);">`;
+                          sigCell = `<img src="${sigUri}" width="100" height="24" style="width:100px; height:24px; max-height:24px; max-width:100px; object-fit:contain; mix-blend-mode:multiply; filter:contrast(350%) brightness(75%);" onerror="this.onerror=null; this.src='${fallbackSvg}';">`;
                     } else {
-                        sigCell = `<img src="${sigUri}" width="100" height="24" style="width:100px; height:24px; max-height:24px; max-width:100px; object-fit:contain; filter:contrast(350%) brightness(75%);">`;
+                        sigCell = `<img src="${sigUri}" width="100" height="24" style="width:100px; height:24px; max-height:24px; max-width:100px; object-fit:contain; filter:contrast(350%) brightness(75%);" onerror="this.onerror=null; this.src='${fallbackSvg}';">`;
                     }
                 }
 
