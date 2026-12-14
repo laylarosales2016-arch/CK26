@@ -12246,6 +12246,30 @@ fun EmployeeIRManagerDialog(
                                                 Spacer(Modifier.width(4.dp))
                                                 Text("Explain Form", fontSize = 10.sp)
                                             }
+
+                                            Button(
+                                                onClick = {
+                                                    val newStatus = if (report.status == com.example.cod.model.ReportStatus.RESOLVED) com.example.cod.model.ReportStatus.PENDING else com.example.cod.model.ReportStatus.RESOLVED
+                                                    val updated = report.copy(status = newStatus)
+                                                    viewModel.updateIncidentReport(updated)
+                                                },
+                                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+                                                modifier = Modifier.height(30.dp),
+                                                colors = ButtonDefaults.buttonColors(
+                                                    containerColor = if (report.status == com.example.cod.model.ReportStatus.RESOLVED) Color(0xFFE65100) else Color(0xFF2E7D32)
+                                                )
+                                            ) {
+                                                Icon(
+                                                    if (report.status == com.example.cod.model.ReportStatus.RESOLVED) Icons.Default.Refresh else Icons.Default.CheckCircle,
+                                                    null,
+                                                    modifier = Modifier.size(12.dp)
+                                                )
+                                                Spacer(Modifier.width(4.dp))
+                                                Text(
+                                                    if (report.status == com.example.cod.model.ReportStatus.RESOLVED) "Mark Pending" else "Mark Solved",
+                                                    fontSize = 10.sp
+                                                )
+                                            }
                                         }
                                     }
                                 }
