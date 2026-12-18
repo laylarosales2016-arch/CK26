@@ -69,7 +69,7 @@ object IncidentReportPdfPrinter {
         sb.append("  .notice-box { border: 1px solid #000; padding: 10px; background-color: #fafafa; margin-bottom: 15px; font-size: 10pt; }")
         sb.append("  .section-title { font-weight: 900; font-size: 11pt; text-transform: uppercase; margin-bottom: 6px; border-bottom: 1px solid #000; padding-bottom: 2px; }")
         sb.append("  .details-box { border: 1px solid #000; padding: 10px; margin-bottom: 15px; font-size: 10pt; }")
-        sb.append("  .explanation-box { border: 1.5px solid #000; min-height: 180px; padding: 12px; margin-bottom: 20px; font-size: 10.5pt; white-space: pre-wrap; font-family: 'Courier New', monospace; background-color: #fff; }")
+        sb.append("  .explanation-box { border: 1.5px solid #000; min-height: 420px; padding: 12px; margin-bottom: 20px; font-size: 10.5pt; white-space: pre-wrap; font-family: 'Courier New', monospace; background-color: #fff; }")
         sb.append("  .sig-table { width: 100%; border-collapse: collapse; margin-top: 30px; }")
         sb.append("  .sig-table td { width: 50%; text-align: center; vertical-align: bottom; height: 60px; font-size: 10pt; }")
         sb.append("  .sig-line { border-top: 1px solid #000; width: 80%; margin: 0 auto; padding-top: 4px; font-weight: bold; }")
